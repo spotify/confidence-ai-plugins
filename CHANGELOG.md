@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/spotify/confidence-ai-plugins/compare/v0.10.0...v0.10.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **skills:** pass the required encryptionKey to createConfidenceServerProvider ([#85](https://github.com/spotify/confidence-ai-plugins/issues/85)) ([fca32e4](https://github.com/spotify/confidence-ai-plugins/commit/fca32e4a78e3f5aa0d2887a84da8beaf7831605f))
+
 ## [0.10.0](https://github.com/spotify/confidence-ai-plugins/compare/v0.9.0...v0.10.0) (2026-09-29)
 
 
