@@ -398,6 +398,8 @@ import { createConfidenceServerProvider } from '@spotify-confidence/openfeature-
 
 const provider = createConfidenceServerProvider({
   flagClientSecret: process.env.CONFIDENCE_CLIENT_SECRET!,
+  // Required since provider 0.23.0; listed next to the client secret in Confidence Admin → Clients.
+  encryptionKey: process.env.CONFIDENCE_CLIENT_ENCRYPTION_KEY!,
 });
 await OpenFeature.setProviderAndWait(provider);
 ```

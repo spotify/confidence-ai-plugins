@@ -2188,7 +2188,8 @@ Always use the local-resolve React integration from
 directive). Place the provider above any `<Suspense>` boundary. Register
 the provider once on the server with `createConfidenceServerProvider` +
 `OpenFeature.setProviderAndWait` (as in the server case). (Validated by
-typechecking migrated React code against provider `0.14.2` + React 19.)
+typechecking migrated React code against provider `0.14.2` + React 19; since
+`0.23.0` the provider also requires `encryptionKey`.)
 
 | Statsig (React) | Confidence (React, local-resolve) |
 |-----------------|-----------------------------------|
@@ -2271,7 +2272,7 @@ remote store (adds a network call per affected resolve):
 
 | SDK | Enable remote materialization store |
 |-----|-------------------------------------|
-| JS | `createConfidenceServerProvider({ flagClientSecret, materializationStore: 'CONFIDENCE_REMOTE_STORE' })` |
+| JS | `createConfidenceServerProvider({ flagClientSecret, encryptionKey, materializationStore: 'CONFIDENCE_REMOTE_STORE' })` |
 | Java | `LocalProviderConfig.builder().useRemoteMaterializationStore(true).build()` → `new OpenFeatureLocalResolveProvider(config, secret)` |
 | Go | `confidence.ProviderConfig{ ClientSecret, UseRemoteMaterializationStore: true }` |
 | Rust | `ProviderOptions::new(secret).with_confidence_materialization_store()` |

@@ -58,6 +58,7 @@ import { createConfidenceServerProvider } from '@spotify-confidence/openfeature-
 
 const provider = createConfidenceServerProvider({
   flagClientSecret: process.env.CONFIDENCE_FLAG_CLIENT_SECRET!,
+  encryptionKey: process.env.CONFIDENCE_CLIENT_ENCRYPTION_KEY!,
 });
 
 await OpenFeature.setProviderAndWait(provider);
@@ -96,7 +97,7 @@ const enabled = await getFlag('<flag-key>.enabled', false, { targetingKey });
 
 | Eppo method (source) | Confidence equivalent (target) |
 |----------------------|--------------------------------|
-| `EppoSDK.init({ apiKey, assignmentLogger })` + `EppoSDK.getInstance()` | `createConfidenceServerProvider({ flagClientSecret })` + `OpenFeature.setProviderAndWait(provider)` |
+| `EppoSDK.init({ apiKey, assignmentLogger })` + `EppoSDK.getInstance()` | `createConfidenceServerProvider({ flagClientSecret, encryptionKey })` + `OpenFeature.setProviderAndWait(provider)` |
 | `getPrecomputedConfiguration(userId, attrs)` (server action → config string) | build `context = { targetingKey: userId, ...attrs }` and pass to `<ConfidenceProvider context={context}>` |
 | `offlinePrecomputedInit({ precomputedConfiguration })` (client) | removed — `<ConfidenceProvider>` boundary replaces it |
 | `getPrecomputedInstance().getBooleanAssignment(flagKey, false)` | `useFlag('<flag-key>.enabled', false)` |
@@ -111,7 +112,7 @@ const enabled = await getFlag('<flag-key>.enabled', false, { targetingKey });
 | File | Find | Replace |
 |------|------|---------|
 | `src/lib/getEppoClient.ts` | `import * as EppoSDK from '@eppo/node-server-sdk'` + `EppoSDK.init(...)` + `EppoSDK.getInstance()` | **Delete file.** Replaced by `src/lib/confidence.ts` (provider init + `setProviderAndWait`). |
-| `src/lib/confidence.ts` (new) | — | `createConfidenceServerProvider({ flagClientSecret: process.env.CONFIDENCE_FLAG_CLIENT_SECRET! })` + `await OpenFeature.setProviderAndWait(provider)` |
+| `src/lib/confidence.ts` (new) | — | `createConfidenceServerProvider({ flagClientSecret: process.env.CONFIDENCE_FLAG_CLIENT_SECRET!, encryptionKey: process.env.CONFIDENCE_CLIENT_ENCRYPTION_KEY! })` + `await OpenFeature.setProviderAndWait(provider)` |
 | `src/lib/getPrecomputedConfiguration.ts` | `'use server'` action returning `eppoClient.getPrecomputedConfiguration(userId, subjectAttributes)` | Reduce to a context builder: `getEvaluationContext()` returning `{ targetingKey: \`test-user-...\`, }`. No precompute string. |
 | `src/components/EppoProviderWrapper.tsx` | server wrapper fetching config + rendering `<EppoRandomizationProvider precomputedConfiguration={config}>` | Render `<ConfidenceProvider context={await getEvaluationContext()}>{children}</ConfidenceProvider>` (import `ConfidenceProvider` from `/react-server`; import `./lib/confidence` for init side-effect). |
 | `src/components/EppoRandomizationProvider.tsx` | `'use client'` + `offlinePrecomputedInit({ precomputedConfiguration, assignmentLogger })` + `window.dispatchEvent('eppo-assignment')` | **Delete file.** Boundary + context now live in `<ConfidenceProvider>`; exposure logging is automatic. |
@@ -143,6 +144,9 @@ Phase 1 used a non-default schema, adjust `.enabled` to the actual property.
 ⚠️ **`NEXT_PUBLIC_` prefix:** `NEXT_PUBLIC_EPPO_SDK_KEY` is exposed to the
 browser. The Confidence `flagClientSecret` is a **backend** secret and must NOT
 use a `NEXT_PUBLIC_` prefix — use `CONFIDENCE_FLAG_CLIENT_SECRET` (server-only).
+The same goes for the client's `encryptionKey` (`CONFIDENCE_CLIENT_ENCRYPTION_KEY`),
+which the provider requires since 0.23.0; it is listed next to the client secret in
+Confidence Admin → Clients.
 
 ---
 
