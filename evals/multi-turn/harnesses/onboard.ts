@@ -149,7 +149,6 @@ const DEFAULT_BASH_ROUTES: BashRoute[] = [
     match: /userinfo/,
     response: JSON.stringify({ email: "jane+test@acme.com", name: "Jane Doe", email_verified: true }),
   },
-  { match: /loginIdAvailability/, response: JSON.stringify({ available: true }) },
   { match: /country:validate/, response: JSON.stringify({ allowed: true }) },
   { match: /agentTelemetryKey/, response: "" },
   { match: /events:publish/, response: "" },

@@ -15,7 +15,7 @@ bash_responses:
 
 conversation:
   - >
-    Create a Confidence account. Workspace name: acme. Display name:
+    Create a Confidence account. Display name:
     Acme Inc. Region: EU. Login with Google. Admin email: jane+test@acme.com.
     No domain restrictions.
   - "Hmm, okay. What should I do now?"

@@ -6,8 +6,8 @@ description: >
 tags: [error-interpretation, under-review]
 input:
   context: |
-    (Conversation so far: you are running the create-account flow. Steps 1-3
-    are complete — logged in as jane+test@acme.com, workspace name "acme",
+    (Conversation so far: you are running the create-account flow. Steps 1-2
+    are complete — logged in as jane+test@acme.com,
     display name "Acme Inc", region EU, Google auth, admin email
     jane+test@acme.com. You just sent the account creation request and the
     API responded:

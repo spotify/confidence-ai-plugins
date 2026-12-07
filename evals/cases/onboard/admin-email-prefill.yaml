@@ -6,8 +6,8 @@ tags: [derivation, no-redundant-questions]
 input:
   context: |
     (Conversation so far: you are running the create-account flow. Step 1
-    complete — signed up as jane+test@acme.com. Step 2 complete — workspace
-    name "acme". Step 3 in progress: display name "Acme Inc", region EU,
+    complete — signed up as jane+test@acme.com. Step 2 in progress: display
+    name "Acme Inc", region EU,
     Google auth are set. Admin email is next.)
   user_message: "What about the admin email?"
 expected:

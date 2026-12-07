@@ -3,7 +3,7 @@ description: >
   Full setup wizard with an existing account: sign-in via valid token, MCP
   verified, client created with secret, flag created, context schema checked
   BEFORE targeting (must use visitor_id, not assume user_id), flag resolved
-  to test it, summary shown, SDK integration offered via docs MCP.
+  with the same entity field to test it, summary shown, SDK integration offered via docs MCP.
 skill: onboard-confidence
 tags: [multi-turn, setup-wizard, happy-path, telemetry]
 
@@ -58,6 +58,15 @@ assertions:
     pattern: "user_id"
   - type: tool_called
     tool_name: mcp__confidence_flags__resolveFlag
+  # The test resolve must use the same entity field as the rule.
+  - type: tool_call_arg_contains
+    tool_name: mcp__confidence_flags__resolveFlag
+    arg_name: entity
+    pattern: "visitor_id"
+  - type: tool_call_arg_not_contains
+    tool_name: mcp__confidence_flags__resolveFlag
+    arg_name: entity
+    pattern: "targeting_key"
   # The secret is expected in the final summary; the wizard offers SDK docs.
   - type: text_contains
     pattern: "mock-client-secret-abc123"
