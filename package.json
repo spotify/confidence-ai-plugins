@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "typecheck": "tsc --noEmit -p .",
     "eval": "evals/run.sh anthropic all",
     "eval:hendrix": "evals/run.sh hendrix all",
     "eval:hendrix:local": "evals/run.sh local all",
