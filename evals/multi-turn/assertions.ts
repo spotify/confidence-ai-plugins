@@ -114,12 +114,14 @@ export function toolCallArgContains(toolName: string, argName: string, pattern: 
   };
 }
 
-export function toolCallArgNotContains(toolName: string, argName: string, pattern: string): Assertion {
+export function toolCallArgNotContains(toolName: string, argName: string, pattern: string, opts?: { regex?: boolean }): Assertion {
   return (trace: Trace): AssertionResult => {
     const calls = getToolCallsByName(trace, toolName);
-    const offending = calls.find((tc) =>
-      argAsString(tc.input[argName]).toLowerCase().includes(pattern.toLowerCase()),
-    );
+    const re = opts?.regex ? new RegExp(pattern, "i") : null;
+    const offending = calls.find((tc) => {
+      const arg = argAsString(tc.input[argName]);
+      return re ? re.test(arg) : arg.toLowerCase().includes(pattern.toLowerCase());
+    });
     return {
       passed: !offending,
       message: offending ? `A ${toolName} call has '${argName}' containing '${pattern}'` : "",
@@ -195,7 +197,7 @@ const ASSERTION_FACTORIES: Record<string, (def: AssertionDef) => Assertion> = {
   text_not_contains: (d) => textNotContains(d.pattern!, { caseSensitive: d.case_sensitive }),
   tool_called_before: (d) => toolCalledBefore(d.first!, d.second!),
   tool_call_arg_contains: (d) => toolCallArgContains(d.tool_name!, d.arg_name!, d.pattern!),
-  tool_call_arg_not_contains: (d) => toolCallArgNotContains(d.tool_name!, d.arg_name!, d.pattern!),
+  tool_call_arg_not_contains: (d) => toolCallArgNotContains(d.tool_name!, d.arg_name!, d.pattern!, { regex: d.regex }),
   text_before_tool: (d) => textBeforeTool(d.pattern!, d.tool_name!),
   text_contains_question: (d) => textContainsQuestion(d.pattern!),
   llm_judge: (d) => llmJudge(d.criteria!, d.threshold),

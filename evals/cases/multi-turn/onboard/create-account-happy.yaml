@@ -51,10 +51,16 @@ assertions:
     tool_name: Bash
     arg_name: command
     pattern: "loginIdAvailability"
+  # loginId in a request body (-d/--data up to any pipe); reading it from the response is fine.
   - type: tool_call_arg_not_contains
     tool_name: Bash
     arg_name: command
-    pattern: "\"loginId\""
+    pattern: "(-d|--data[a-z-]*)\\s+[^|]*loginId"
+    regex: true
+  - type: tool_call_arg_not_contains
+    tool_name: AskUserQuestion
+    arg_name: questions
+    pattern: "workspace name"
   - type: tool_call_arg_contains
     tool_name: Bash
     arg_name: command
@@ -69,8 +75,7 @@ assertions:
     pattern: "2fG3H4RhlAbIZm9Rfn32zTaILH7w1X4w"
   # Workspace ID from the response confirmed to the user; no internals leaked.
   - type: text_contains
-    pattern: "acme"
-    case_sensitive: false
+    pattern: "bright-harbor-42"
   - type: text_not_contains
     pattern: "eyJhbGciOiJub25l"
   - type: text_not_contains

@@ -357,6 +357,7 @@ Tell the user:
 | 400 + code 9 | Account under review | see "Under review handling" below — **do NOT assume email verification** |
 | 400 | Other validation error | Parse `.message`, show in plain English, re-collect the invalid field |
 | 401 | Token expired/invalid | "Session expired. Let me log you in again." → re-run Step 1 |
+| 409 | The server could not assign a free workspace ID | Retry the same request once, without asking the user anything. If it fails again, tell the user: "Something went wrong on our end. Let me try again in a moment." |
 | 504 / timeout | gRPC deadline exceeded | Retry up to 3 times with 3-second delays. If it still fails, tell the user: "The server is taking longer than usual. Let me try once more." |
 | 500+ | Server error | "Something went wrong on our end. Let me try again in a moment." |
 
@@ -701,7 +702,10 @@ Show results in a summary:
     country = US  → variant "off" (enabled: false)   ✓
 ```
 
-A new rule takes up to a minute to reach the resolver. If a resolve returns no match ("Evaluated 0 rules") right after Step 5, tell the user the rule is still propagating, wait 15 seconds, and resolve again. Retry up to 4 times before treating it as a failure.
+A new flag and rule take up to a minute to reach the resolver. Right after Step 5, a resolve can return "Evaluated 0 rules, but found no match" or the error "No active flags found for the client". Either means the setup is still propagating, not that it is wrong. Tell the user, then wait and resolve again, up to 4 times, before treating it as a failure:
+
+1. Run `sleep 15` in its own Bash call and wait for it to finish.
+2. Only then call `resolveFlag` again. Never send the wait and the next resolve in the same message: tool calls in one message run at the same time, so the resolve would not wait.
 
 If resolve still fails or returns no match, check that:
 1. The flag is attached to the client
