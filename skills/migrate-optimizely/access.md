@@ -1,6 +1,6 @@
 # Optimizely → Confidence access and clients
 
-**User-facing docs (this repo):** [README — Optimizely → Confidence](../../README.md#optimizely--confidence).
+**User-facing docs (this repo):** [Optimizely migration guide](./README.md).
 Operators should learn Phase 0 from there, not only from this agent file.
 
 Read this file when the user runs `/migrate-optimizely` with **no args**

@@ -6,7 +6,7 @@ needing an Optimizely account.
 
 **What Phase 0 access does for operators** (plan / adjust
 users·groups·roles·policies·clients / execute) is documented in the
-repo [README — Optimizely → Confidence](../../../README.md#optimizely--confidence),
+repo [Optimizely migration guide](../README.md),
 not only in `SKILL.md`.
 
 The server is read-only and serves the read endpoints the skill calls,
