@@ -16,7 +16,7 @@ targets, so regressions in the skill's mapping tables are easy to spot.
 | `go-server` | `Eppo-exp/sdk-test-data` `package-testing/go-sdk-relay` | `golang-sdk/v6` | in-process | Go local-resolve provider | doc-verified (no Go toolchain locally) |
 | `java-server` | `Eppo-exp/sdk-test-data` `package-testing/java-server-sdk-relay` | `cloud.eppo:eppo-server-sdk` | in-process | Java local-resolve provider | `./gradlew compileJava` BUILD SUCCESSFUL |
 | `python-server` | `Eppo-exp/sdk-test-data` `package-testing/python-sdk-relay` | `eppo-server-sdk` | **remote** (no Python local-resolve) | `spotify-confidence-sdk` OpenFeature provider | `py_compile` + API existence check vs `spotify-confidence-sdk==3.0.1` |
-| `nextjs-precomputed` | `heathermhargreaves/nextjs-precomputed-client` | `@eppo/node-server-sdk` + `@eppo/js-client-sdk` | server-precomputed | `@spotify-confidence/openfeature-server-provider-local` (`react-server`/`react-client`) | `tsc --noEmit` + `next lint` clean vs provider `0.14.1` |
+| `nextjs-precomputed` | `heathermhargreaves/nextjs-precomputed-client` | `@eppo/node-server-sdk` + `@eppo/js-client-sdk` | server-precomputed | `@spotify-confidence/openfeature-server-provider-local` (`react-server`/`react-client`) | `tsc --noEmit` clean vs provider `0.25.0` |
 
 A Kotlin/Android example (`Eppo-exp/android-sdk-kotlin-example`, cached-client
 mode) was also validated earlier; it is not bundled here because it needs the

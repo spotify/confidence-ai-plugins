@@ -1946,7 +1946,7 @@ Map the three layers:
 
 | Eppo (precomputed) | Confidence (React local-resolve) |
 |--------------------|----------------------------------|
-| Server: `EppoSDK.init({apiKey, assignmentLogger})` + `getInstance()` | Server: `createConfidenceServerProvider({ flagClientSecret })` + `OpenFeature.setProviderAndWait(provider)` |
+| Server: `EppoSDK.init({apiKey, assignmentLogger})` + `getInstance()` | Server: `createConfidenceServerProvider({ flagClientSecret, encryptionKey })` + `OpenFeature.setProviderAndWait(provider)` (both are server-only secrets from Confidence Admin → Clients; `encryptionKey` is required since provider 0.23.0) |
 | Server: `getPrecomputedConfiguration(subjectKey, attrs)` → string passed to the client provider | Wrap the subtree in `<ConfidenceProvider>` (from `/react-server`) with the evaluation context `{ targetingKey: subjectKey, ...attrs }`; resolution happens on the server |
 | Client: `offlinePrecomputedInit({ precomputedConfiguration })` | (no client init — the `<ConfidenceProvider>` boundary replaces it; delete `EppoRandomizationProvider`/`offlinePrecomputedInit`) |
 | Client: `getPrecomputedInstance().get<Type>Assignment(k, default)` | Client: `useFlag("k.prop", default)` (hook from `/react-client`) |
