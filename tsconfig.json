@@ -8,7 +8,12 @@
     "outDir": "dist",
     "rootDir": ".",
     "resolveJsonModule": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ]
   },
-  "include": ["evals/**/*.ts"]
+  "include": [
+    "evals/**/*.ts"
+  ]
 }

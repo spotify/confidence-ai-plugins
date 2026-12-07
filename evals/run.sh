@@ -19,7 +19,7 @@ for suite in "$@"; do
   esac
 done
 
-flags=()
+flags=(--jsonl)
 case $mode in
   anthropic) ;;
   hendrix|local)
@@ -31,4 +31,4 @@ case $mode in
   *) echo "unknown mode: $mode" >&2; exit 2 ;;
 esac
 
-exec npx --no braintrust eval ${flags[@]+"${flags[@]}"} "${files[@]}"
+exec pnpm exec braintrust eval "${flags[@]}" "${files[@]}"

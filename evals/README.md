@@ -15,16 +15,16 @@ Hendrix is Spotify's internal model gateway — no Anthropic credits needed.
 You must be on the Spotify network (VPN) to reach it.
 
 ```bash
-npm ci
+pnpm install
 
 export HENDRIX_API_KEY=<your-hendrix-key>
 export BRAINTRUST_API_KEY=<braintrust-api-key>   # braintrust.spotifyinternal.com → Settings → API Keys
 
 # Migration + onboarding single-turn evals, results uploaded to Braintrust
-npm run eval:hendrix
+pnpm run eval:hendrix
 
 # Local-only (no Braintrust upload) — for quick iteration
-npm run eval:hendrix:local
+pnpm run eval:hendrix:local
 ```
 
 The scripts point the Anthropic SDK at Hendrix via `ANTHROPIC_BASE_URL`
@@ -38,10 +38,10 @@ export ANTHROPIC_API_KEY=<anthropic-api-key>     # needs credit balance
 export BRAINTRUST_API_KEY=<braintrust-api-key>
 export BRAINTRUST_API_URL=https://braintrust.spotifyinternal.com
 
-npm run eval                 # migration + onboarding single-turn evals
-npm run eval:optimizely      # one skill
-npm run eval:optimizely:local            # Optimizely single-turn, Hendrix, no upload
-npm run eval:multi-turn:optimizely:local # Optimizely multi-turn, Hendrix, no upload
+pnpm run eval                 # migration + onboarding single-turn evals
+pnpm run eval:optimizely      # one skill
+pnpm run eval:optimizely:local            # Optimizely single-turn, Hendrix, no upload
+pnpm run eval:multi-turn:optimizely:local # Optimizely multi-turn, Hendrix, no upload
 ```
 
 `EVAL_MODEL` overrides the model for both the task and the LLM judge
@@ -66,7 +66,7 @@ deterministic scorers parse those. The footer defines only what the labels
 mean — deciding which label applies must come from the skill's own
 Migration Scope Policy, so the eval genuinely tests the skill.
 
-Every npm script calls `evals/run.sh <anthropic|hendrix|local> <suite>...`;
+Every package script calls `evals/run.sh <anthropic|hendrix|local> <suite>...`;
 run it directly for any other combination (e.g.
 `evals/run.sh local multi-turn/migrate-eppo instrument-events`).
 
@@ -169,10 +169,10 @@ assertions, including the new `tool_call_arg_not_contains`) plus a
 conversation-level `NoInternalLeak` LLM judge over all user-visible text.
 
 ```bash
-npm run eval:onboard:local              # single-turn, Hendrix, no upload
-npm run eval:multi-turn:onboard:local   # multi-turn, Hendrix, no upload
-npm run eval:onboard                    # single-turn → Braintrust (onboard-single-turn-v1)
-npm run eval:multi-turn:onboard         # multi-turn → Braintrust (onboard-multi-turn-v1)
+pnpm run eval:onboard:local              # single-turn, Hendrix, no upload
+pnpm run eval:multi-turn:onboard:local   # multi-turn, Hendrix, no upload
+pnpm run eval:onboard                    # single-turn → Braintrust (onboard-single-turn-v1)
+pnpm run eval:multi-turn:onboard         # multi-turn → Braintrust (onboard-multi-turn-v1)
 ```
 
 ## CI

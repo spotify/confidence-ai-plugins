@@ -1,0 +1,5 @@
+# esbuild (used by tsx) needs its install script; braintrust's only re-downloads
+# its bt CLI binary when optional deps are skipped, and the evals don't use bt.
+allowBuilds:
+  esbuild: true
+  braintrust: false
