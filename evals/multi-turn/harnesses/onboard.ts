@@ -53,15 +53,6 @@ const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
     ["clientName"],
   ),
   flagsTool(
-    "createClientCredential",
-    "Create a new credential (secret) for a client.",
-    {
-      clientName: { type: "string", description: "Client resource name" },
-      displayName: { type: "string", description: "Credential display name" },
-    },
-    ["clientName"],
-  ),
-  flagsTool(
     "inviteUser",
     "Invite a user to the account by email.",
     {
@@ -216,11 +207,6 @@ function handleMcpTool(shortName: string, input: Record<string, unknown>, state:
     }
     case "getClientSecret":
       return JSON.stringify({ clientSecret: MOCK_CLIENT_SECRET });
-    case "createClientCredential":
-      return JSON.stringify({
-        name: `${input.clientName}/clientCredentials/cred-1`,
-        clientSecret: { secret: MOCK_CLIENT_SECRET },
-      });
     case "inviteUser": {
       const email = (input.email as string) || "";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
