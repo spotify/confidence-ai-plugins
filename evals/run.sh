@@ -23,6 +23,7 @@ flags=(--jsonl)
 case $mode in
   anthropic) ;;
   hendrix|local)
+    export EVAL_GATEWAY=hendrix
     export ANTHROPIC_BASE_URL=${HENDRIX_BASE_URL:-https://hendrix-genai.spotify.net/taskforce/glm-5-2}
     export ANTHROPIC_API_KEY=${HENDRIX_API_KEY:?HENDRIX_API_KEY is not set}
     if [ "$mode" = local ]; then flags+=(--no-send-logs)

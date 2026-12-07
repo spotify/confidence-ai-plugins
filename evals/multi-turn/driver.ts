@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { AskAnswerDef, Scenario, Trace, ToolCall, ToolResult, TextBlock } from "./types.js";
 import { loadSkillPrompt } from "../lib/skill-prompt.js";
-import { EVAL_MODEL } from "../lib/model.js";
+import { EVAL_MODEL, createClient } from "../lib/model.js";
 import { shortToolName } from "./mock-tools.js";
 
 const MAX_TOOL_ROUNDS_PER_TURN = 20;
@@ -66,7 +66,7 @@ function createDispatcher(scenario: Scenario, backend: MockBackend) {
 }
 
 export async function runConversation(scenario: Scenario, harness: SkillHarness): Promise<Trace> {
-  const client = new Anthropic();
+  const client = createClient();
   const systemPrompt =
     harness.preamble +
     scenario.skills.map((dir, i) => loadSkillPrompt(dir, i === 0 ? scenario.promptFiles : [])).join("\n\n---\n\n");

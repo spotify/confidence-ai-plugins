@@ -1,8 +1,7 @@
 import { Eval } from "braintrust";
-import Anthropic from "@anthropic-ai/sdk";
 import { loadCases } from "./loader.js";
 import { loadSkillPrompt } from "./skill-prompt.js";
-import { BRAINTRUST_PROJECT, BRAINTRUST_PROJECT_ID, EVAL_MODEL, responseText } from "./model.js";
+import { BRAINTRUST_PROJECT, BRAINTRUST_PROJECT_ID, EVAL_MODEL, createClient, responseText } from "./model.js";
 import type { Expected, Scorer, ScorerArgs, TaskOutput } from "./types.js";
 
 /** One skill answering one case message with no tools; `scores` grade the reply. */
@@ -14,7 +13,7 @@ export function defineSingleTurnEval<Input extends { user_message: string }>(opt
   buildMessage: (input: Input) => string;
   scores: Scorer[];
 }) {
-  const client = new Anthropic();
+  const client = createClient();
   const systemPrompt = loadSkillPrompt(opts.skill);
 
   Eval(BRAINTRUST_PROJECT, {
