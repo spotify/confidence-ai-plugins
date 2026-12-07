@@ -16,7 +16,7 @@
 
 ## ✨ Highlights
 
-- **Manage feature flags without leaving your editor**: create, list, update, target, resolve, and archive flags from Claude Code, Cursor, Codex, or Gemini CLI
+- **Manage feature flags without leaving your editor**: create, list, update, target, resolve, and archive flags from Claude Code, Cursor, Codex, Grok Build, or Gemini CLI
 - **One-command migrations** from PostHog, Eppo, Statsig, or Optimizely (flags *and* SDK code; Optimizely also migrates **users, teams, roles, policies, and Flag clients**)
 - **Guided onboarding**: spin up a Confidence account, invite teammates, create SDK clients, and connect a warehouse without reading a setup doc
 - **Docs on tap**: search Confidence documentation and SDK integration guides inline while you code
@@ -60,6 +60,23 @@ codex plugin marketplace add spotify/confidence-ai-plugins
 codex
 /plugins
 # Select Confidence and install
+```
+
+### Grok Build
+
+The [Confidence CLI](https://github.com/spotify/confidence-cli) installs the plugin and connects the MCP servers:
+
+```bash
+npx @spotify-confidence/cli plugin install --ide grok
+npx @spotify-confidence/cli mcp install --ide grok
+```
+
+**Manual setup:** add this repository as a marketplace, then install the plugin from it. Grok names the marketplace itself, so look up its name with `grok plugin marketplace list`:
+
+```bash
+grok plugin marketplace add spotify/confidence-ai-plugins
+grok plugin marketplace list
+grok plugin install confidence@<marketplace-name>
 ```
 
 ### Gemini CLI
