@@ -19,18 +19,13 @@ export interface TextBlock {
   position: number;
 }
 
-export interface TraceResult {
-  success: boolean;
-  numTurns: number;
-  totalApiCalls: number;
-}
-
 export interface Trace {
   messages: Anthropic.MessageParam[];
   toolCalls: ToolCall[];
   toolResults: ToolResult[];
   textBlocks: TextBlock[];
-  result: TraceResult;
+  numTurns: number;
+  totalApiCalls: number;
 }
 
 export interface AssertionResult {
@@ -56,21 +51,6 @@ export interface AssertionDef {
   threshold?: number;
 }
 
-export interface MockFlag {
-  name: string;
-  variants: string[];
-  rules: Array<{
-    payload?: { criteria: Record<string, unknown>; expression: Record<string, unknown> };
-    variantAllocations: Record<string, number>;
-  }>;
-}
-
-export interface MockState {
-  flags: Map<string, MockFlag>;
-  clients: Array<{ name: string; displayName: string }>;
-  contextFields: string[];
-}
-
 /** Scripted answer for a mocked AskUserQuestion call. `match` is a regex
  * tested against the question text, header, and option labels; the first
  * matching entry supplies the answer. Unmatched questions fall back to the
@@ -83,7 +63,7 @@ export interface AskAnswerDef {
 /** Scripted response override for the mocked Bash tool. `match` is a regex
  * tested against the command; `responses` are consumed in order across the
  * conversation (the last one repeats once exhausted). Overrides are checked
- * before the built-in default routes. */
+ * before the harness's default responses. */
 export interface BashResponseDef {
   match: string;
   responses: string[];
@@ -100,14 +80,13 @@ export interface Scenario {
   name: string;
   description: string;
   skill: string;
-  /** SKILL.md files to load as the system prompt. Defaults to [skill].
+  /** SKILL.md files to load as the system prompt (YAML `skills`, default [skill]).
    * Multiple entries are concatenated (e.g. a dispatcher skill plus the
    * skill it hands off to). */
-  skills?: string[];
+  skills: string[];
   /** Extra markdown files from the first skill directory (e.g. `access.md`). */
-  promptFiles?: string[];
+  promptFiles: string[];
   tags: string[];
-  sourceFlags: Record<string, unknown>[];
   conversation: string[];
   assertions: Assertion[];
   askAnswers: AskAnswerDef[];

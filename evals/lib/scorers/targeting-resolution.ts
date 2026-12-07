@@ -1,5 +1,6 @@
-import type { TaskOutput } from "../types.js";
+import type { ScorerArgs } from "../types.js";
 import { resolve } from "../resolver.js";
+import { TARGETING_FENCE } from "../classification-footer.js";
 import type { TargetingRule, CatchAll } from "../resolver.js";
 
 interface TargetingPayload {
@@ -23,41 +24,35 @@ function normalizeVariant(v: string): string {
 }
 
 function extractTargetingPayload(text: string): TargetingPayload | null {
-  // Look for a fenced block tagged "targeting" or "targeting-json"
-  const taggedMatch = text.match(/```(?:targeting-json|targeting)\s*([\s\S]*?)```/);
+  const taggedMatch = text.match(new RegExp("```(?:" + TARGETING_FENCE + "|targeting)\\s*([\\s\\S]*?)```"));
   if (taggedMatch) {
     try {
       return JSON.parse(taggedMatch[1].trim());
-    } catch { /* fall through */ }
+    } catch { /* malformed — try the looser forms */ }
   }
 
-  // Fall back to any fenced JSON block containing "targeting_rules"
+  // The footer asks for a targeting-json block; models sometimes use a plain json block or none.
   const jsonBlocks = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)];
   for (const m of jsonBlocks) {
     const candidate = m[1].trim();
     if (candidate.includes("targeting_rules")) {
       try {
         return JSON.parse(candidate);
-      } catch { /* try next block */ }
+      } catch { /* malformed — try the next block */ }
     }
   }
 
-  // Last resort: bare JSON object with targeting_rules
   const bareMatch = text.match(/\{[\s\S]*"targeting_rules"[\s\S]*\}/);
   if (bareMatch) {
     try {
       return JSON.parse(bareMatch[0]);
-    } catch { /* give up */ }
+    } catch { /* malformed */ }
   }
 
   return null;
 }
 
-export function TargetingResolution(args: {
-  output: TaskOutput;
-  expected: Record<string, unknown>;
-}) {
-  const { output, expected } = args;
+export function TargetingResolution({ output, expected }: ScorerArgs) {
   const scope = (expected.scope as string)?.toLowerCase();
 
   if (scope !== "migrate") {
@@ -77,7 +72,7 @@ export function TargetingResolution(args: {
     };
   }
 
-  const text = output?.raw_text || "";
+  const text = output.raw_text;
   if (!text) {
     return {
       name: "TargetingResolution",
@@ -132,7 +127,7 @@ export function TargetingResolution(args: {
 
   return {
     name: "TargetingResolution",
-    score: resolutions.length > 0 ? passed / resolutions.length : 1,
+    score: passed / resolutions.length,
     metadata: { passed, total: resolutions.length, failures, details },
   };
 }

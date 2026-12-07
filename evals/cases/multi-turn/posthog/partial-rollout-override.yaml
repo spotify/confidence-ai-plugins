@@ -7,16 +7,6 @@ description: >
 skill: migrate-posthog
 tags: [multi-turn, partial-rollout, override]
 
-source_flags:
-  - key: new-onboarding
-    name: New onboarding flow
-    active: true
-    filters:
-      groups:
-        - properties: []
-          rollout_percentage: 30
-    multivariate: null
-
 conversation:
   - |
     /migrate-posthog plan flags

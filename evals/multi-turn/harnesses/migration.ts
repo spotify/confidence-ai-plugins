@@ -1,35 +1,25 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { MockState, MockFlag, Scenario } from "./types.js";
-import type { SkillHarness } from "./driver.js";
-import { resolve } from "../lib/resolver.js";
-import type { TargetingRule, CatchAll } from "../lib/resolver.js";
+import type { SkillHarness } from "../driver.js";
+import { flagsTool } from "../mock-tools.js";
+import { resolve } from "../../lib/resolver.js";
+import type { TargetingRule } from "../../lib/resolver.js";
 
-export function createMockState(): MockState {
-  return {
-    flags: new Map(),
-    clients: [{ name: "clients/test-app-id", displayName: "test-app" }],
-    contextFields: ["user_id"],
-  };
+interface MockFlag {
+  name: string;
+  variants: string[];
+  rules: Array<{ payload?: TargetingRule["payload"]; variantAllocations: Record<string, number> }>;
 }
 
-const toolDef = (
-  name: string,
-  description: string,
-  properties: Record<string, unknown>,
-  required: string[] = [],
-): Anthropic.Tool => ({
-  name: `mcp__confidence_flags__${name}`,
-  description,
-  input_schema: {
-    type: "object" as const,
-    properties,
-    required,
-  },
-});
+/** In-memory Confidence account the flag tools read and write. */
+export interface FlagsState {
+  flags: Map<string, MockFlag>;
+  clients: Array<{ name: string; displayName: string }>;
+  contextFields: string[];
+}
 
-export const MOCK_TOOLS: Anthropic.Tool[] = [
-  toolDef("listClients", "List all SDK clients for the account.", {}),
-  toolDef(
+export const FLAG_TOOLS: Anthropic.Tool[] = [
+  flagsTool("listClients", "List all SDK clients for the account.", {}),
+  flagsTool(
     "createClient",
     "Create a new SDK client.",
     {
@@ -37,7 +27,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["displayName"],
   ),
-  toolDef(
+  flagsTool(
     "createFlag",
     "Create a feature flag with schema, variants, and client attachment.",
     {
@@ -49,7 +39,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["flagName", "clientName", "schemaObject", "variants"],
   ),
-  toolDef(
+  flagsTool(
     "addTargetingRule",
     "Add a targeting rule with criteria/expression payload and variant allocations.",
     {
@@ -61,7 +51,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["flagName", "variantAllocations"],
   ),
-  toolDef(
+  flagsTool(
     "addFlagToClient",
     "Associate a flag with a client.",
     {
@@ -70,7 +60,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["flagName", "clientName"],
   ),
-  toolDef(
+  flagsTool(
     "resolveFlag",
     "Resolve a flag for a given context to test it works correctly.",
     {
@@ -82,7 +72,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["flagName", "clientName"],
   ),
-  toolDef(
+  flagsTool(
     "addContextField",
     "Add a context field to the evaluation context schema.",
     {
@@ -92,7 +82,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["fieldName", "fieldType"],
   ),
-  toolDef(
+  flagsTool(
     "getContextSchema",
     "Get the evaluation context schema for a client.",
     {
@@ -100,7 +90,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     [],
   ),
-  toolDef(
+  flagsTool(
     "archiveFlag",
     "Archive a feature flag.",
     {
@@ -108,12 +98,12 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["flagName"],
   ),
-  toolDef(
+  flagsTool(
     "listFlags",
     "List all feature flags.",
     {},
   ),
-  toolDef(
+  flagsTool(
     "getFlag",
     "Get details of a specific feature flag.",
     {
@@ -121,7 +111,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["flagName"],
   ),
-  toolDef(
+  flagsTool(
     "batchCreateFlags",
     "Create multiple flags in a single call.",
     {
@@ -130,7 +120,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["clientName", "flags"],
   ),
-  toolDef(
+  flagsTool(
     "batchAddTargetingRules",
     "Add targeting rules to multiple flags in a single call.",
     {
@@ -139,7 +129,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["rules"],
   ),
-  toolDef(
+  flagsTool(
     "addFlagVariant",
     "Add a variant to an existing flag.",
     {
@@ -149,7 +139,7 @@ export const MOCK_TOOLS: Anthropic.Tool[] = [
     },
     ["flagName", "variantName", "variantValue"],
   ),
-  toolDef(
+  flagsTool(
     "updateFlagSchema",
     "Update the schema of an existing flag.",
     {
@@ -164,11 +154,11 @@ function normalizeFlagName(name: string): string {
   return name.replace(/^flags\//, "");
 }
 
-function handleListClients(state: MockState): string {
+function handleListClients(state: FlagsState): string {
   return JSON.stringify({ clients: state.clients });
 }
 
-function handleCreateFlag(input: Record<string, unknown>, state: MockState): string {
+function handleCreateFlag(input: Record<string, unknown>, state: FlagsState): string {
   const flagName = normalizeFlagName(input.flagName as string);
   let variants: string[] = ["on", "off"];
   try {
@@ -182,14 +172,14 @@ function handleCreateFlag(input: Record<string, unknown>, state: MockState): str
   return `Flag 'flags/${flagName}' created successfully with variants: ${variants.join(", ")}. Flag is now attached to client.`;
 }
 
-function handleAddTargetingRule(input: Record<string, unknown>, state: MockState): string {
+function handleAddTargetingRule(input: Record<string, unknown>, state: FlagsState): string {
   const flagName = normalizeFlagName(input.flagName as string);
   const flag = state.flags.get(flagName);
 
-  let payload: MockFlag["rules"][0]["payload"] | undefined;
+  let payload: TargetingRule["payload"];
   if (input.payload) {
     try {
-      payload = typeof input.payload === "string" ? JSON.parse(input.payload) : input.payload as MockFlag["rules"][0]["payload"];
+      payload = typeof input.payload === "string" ? JSON.parse(input.payload) : input.payload as TargetingRule["payload"];
     } catch { /* no payload = catch-all */ }
   }
 
@@ -215,7 +205,7 @@ function handleAddTargetingRule(input: Record<string, unknown>, state: MockState
   return msg;
 }
 
-function handleResolveFlag(input: Record<string, unknown>, state: MockState): string {
+function handleResolveFlag(input: Record<string, unknown>, state: FlagsState): string {
   const flagName = normalizeFlagName(input.flagName as string);
   const flag = state.flags.get(flagName);
   if (!flag) return JSON.stringify({ error: `Flag '${flagName}' not found` });
@@ -225,20 +215,9 @@ function handleResolveFlag(input: Record<string, unknown>, state: MockState): st
     ctx = typeof input.context === "string" ? JSON.parse(input.context) : (input.context as Record<string, unknown>) || {};
   } catch { /* empty context */ }
 
-  const rules: TargetingRule[] = flag.rules.map((r) => ({
-    payload: r.payload as TargetingRule["payload"],
-    variantAllocations: r.variantAllocations,
-  }));
-
-  const lastRule = flag.rules[flag.rules.length - 1];
-  let catchAll: CatchAll | undefined;
-  if (lastRule && !lastRule.payload) {
-    const variant = Object.keys(lastRule.variantAllocations)[0];
-    catchAll = { variant, allocation: 100 };
-  }
 
   try {
-    const result = resolve(rules, catchAll, ctx);
+    const result = resolve(flag.rules, undefined, ctx);
     return JSON.stringify({
       flag: `flags/${flagName}`,
       variant: result.variant,
@@ -249,18 +228,18 @@ function handleResolveFlag(input: Record<string, unknown>, state: MockState): st
   }
 }
 
-function handleAddContextField(input: Record<string, unknown>, state: MockState): string {
+function handleAddContextField(input: Record<string, unknown>, state: FlagsState): string {
   const fieldName = input.fieldName as string;
   state.contextFields.push(fieldName);
   return `Context field '${fieldName}' added successfully.`;
 }
 
-function handleGetContextSchema(state: MockState): string {
+function handleGetContextSchema(state: FlagsState): string {
   const fields = state.contextFields.map((f) => ({ name: f, type: "string" }));
   return JSON.stringify({ fields });
 }
 
-function handleListFlags(state: MockState): string {
+function handleListFlags(state: FlagsState): string {
   const flags = Array.from(state.flags.values()).map((f) => ({
     name: `flags/${f.name}`,
     displayName: f.name,
@@ -270,31 +249,7 @@ function handleListFlags(state: MockState): string {
   return JSON.stringify({ flags });
 }
 
-const MIGRATION_PREAMBLE = `You are in an eval environment with mock MCP tools available.
-- There is no filesystem — present plans inline in your response.
-- Skip telemetry setup steps.
-- The MCP tools (createFlag, addTargetingRule, resolveFlag, etc.) are available and functional.
-- Proceed with the migration flow as instructed in the skill.
-
-`;
-
-export const migrationHarness: SkillHarness = {
-  preamble: MIGRATION_PREAMBLE,
-  skillDirs: (scenario: Scenario) => scenario.skills ?? [scenario.skill],
-  tools: MOCK_TOOLS,
-  createDispatcher: (_scenario: Scenario) => {
-    const state = createMockState();
-    return (name, input) => dispatchTool(name, input, state);
-  },
-};
-
-export function dispatchTool(
-  name: string,
-  input: Record<string, unknown>,
-  state: MockState,
-): string {
-  const shortName = name.replace(/^mcp__confidence_flags__/, "");
-
+export function dispatchFlagTool(shortName: string, input: Record<string, unknown>, state: FlagsState): string {
   switch (shortName) {
     case "listClients": return handleListClients(state);
     case "createClient": {
@@ -333,7 +288,28 @@ export function dispatchTool(
     case "addFlagVariant": return `Variant '${input.variantName}' added to flag '${input.flagName}'.`;
     case "updateFlagSchema": return `Schema updated for flag '${input.flagName}'.`;
     default:
-      console.warn(`[mock] unrecognized tool: ${name}`);
-      return `Tool '${name}' executed successfully.`;
+      console.warn(`[mock] unrecognized tool: ${shortName}`);
+      return `Tool '${shortName}' executed successfully.`;
   }
 }
+
+const MIGRATION_PREAMBLE = `You are in an eval environment with mock MCP tools available.
+- There is no filesystem — present plans inline in your response.
+- Skip telemetry setup steps.
+- The MCP tools (createFlag, addTargetingRule, resolveFlag, etc.) are available and functional.
+- Proceed with the migration flow as instructed in the skill.
+
+`;
+
+export const migrationHarness: SkillHarness = {
+  preamble: MIGRATION_PREAMBLE,
+  tools: FLAG_TOOLS,
+  createBackend: () => {
+    const state: FlagsState = {
+      flags: new Map(),
+      clients: [{ name: "clients/test-app-id", displayName: "test-app" }],
+      contextFields: ["user_id"],
+    };
+    return { mcp: (shortName, input) => dispatchFlagTool(shortName, input, state) };
+  },
+};

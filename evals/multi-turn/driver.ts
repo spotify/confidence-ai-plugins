@@ -1,41 +1,76 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { Scenario, Trace, ToolCall, ToolResult, TextBlock } from "./types.js";
+import type { AskAnswerDef, Scenario, Trace, ToolCall, ToolResult, TextBlock } from "./types.js";
 import { loadSkillPrompt } from "../lib/skill-prompt.js";
-import { migrationHarness } from "./tools.js";
-import { onboardHarness } from "./onboard-tools.js";
-import { instrumentEventsHarness } from "./instrument-events-tools.js";
-import { buildTrace } from "./trace.js";
+import { EVAL_MODEL } from "../lib/model.js";
+import { shortToolName } from "./mock-tools.js";
 
 const MAX_TOOL_ROUNDS_PER_TURN = 20;
 
-/** Everything skill-family-specific the conversation loop needs: which
- * SKILL.md files to load, the eval preamble, the tool definitions, and a
- * per-scenario dispatcher holding the mock state. */
+/** Default responses for one skill family's mocked tools, holding per-scenario state. */
+export interface MockBackend {
+  bash?: (command: string) => string;
+  mcp: (shortName: string, input: Record<string, unknown>) => string;
+}
+
 export interface SkillHarness {
   preamble: string;
-  skillDirs: (scenario: Scenario) => string[];
   tools: Anthropic.Tool[];
-  createDispatcher: (scenario: Scenario) => (name: string, input: Record<string, unknown>) => string;
+  createBackend: (scenario: Scenario) => MockBackend;
 }
 
-function harnessFor(scenario: Scenario): SkillHarness {
-  if (scenario.skill.startsWith("migrate-")) return migrationHarness;
-  if (scenario.skill === "instrument-events") return instrumentEventsHarness;
-  return onboardHarness;
+function scripted() {
+  const used = new Map<unknown, number>();
+  return (key: unknown, responses: string[]): string => {
+    const idx = Math.min(used.get(key) ?? 0, responses.length - 1);
+    used.set(key, idx + 1);
+    return responses[idx];
+  };
 }
 
-export async function runConversation(scenario: Scenario): Promise<Trace> {
+interface AskQuestion {
+  question?: string;
+  header?: string;
+  options?: Array<{ label?: string }>;
+}
+
+function answerQuestions(input: Record<string, unknown>, askAnswers: AskAnswerDef[]): string {
+  const questions = (input.questions as AskQuestion[]) || [];
+  const answers = questions.map((q) => {
+    const haystack = `${q.question ?? ""} ${q.header ?? ""} ${(q.options ?? []).map((o) => o.label ?? "").join(" ")}`;
+    let answer = askAnswers.find((a) => new RegExp(a.match, "i").test(haystack))?.answer;
+    if (answer === undefined) {
+      answer = q.options?.[0]?.label ?? "yes";
+      console.warn(`[mock] no scripted answer for question "${(q.question ?? "").slice(0, 80)}" — defaulting to "${answer}"`);
+    }
+    return `"${q.question ?? q.header}" → "${answer}"`;
+  });
+  return `User has answered the questions: ${answers.join(", ")}`;
+}
+
+/** Scripted scenario responses first, then the harness's defaults. */
+function createDispatcher(scenario: Scenario, backend: MockBackend) {
+  const next = scripted();
+  return (name: string, input: Record<string, unknown>): string => {
+    if (name === "AskUserQuestion") return answerQuestions(input, scenario.askAnswers);
+    if (name === "Bash") {
+      const command = (input.command as string) || "";
+      const override = scenario.bashResponses.find((b) => new RegExp(b.match).test(command));
+      if (override) return next(override, override.responses);
+      return backend.bash ? backend.bash(command) : `Unknown tool: ${name}`;
+    }
+    const shortName = shortToolName(name);
+    const override = scenario.toolResponses.find((t) => t.tool === shortName);
+    if (override) return next(override, override.responses);
+    return backend.mcp(shortName, input);
+  };
+}
+
+export async function runConversation(scenario: Scenario, harness: SkillHarness): Promise<Trace> {
   const client = new Anthropic();
-  const model = process.env.EVAL_MODEL || "claude-sonnet-4-6";
-  const harness = harnessFor(scenario);
-  const skillDirs = harness.skillDirs(scenario);
-  const extras = scenario.promptFiles ?? [];
   const systemPrompt =
     harness.preamble +
-    skillDirs
-      .map((dir, i) => loadSkillPrompt(dir, i === 0 ? extras : []))
-      .join("\n\n---\n\n");
-  const dispatch = harness.createDispatcher(scenario);
+    scenario.skills.map((dir, i) => loadSkillPrompt(dir, i === 0 ? scenario.promptFiles : [])).join("\n\n---\n\n");
+  const dispatch = createDispatcher(scenario, harness.createBackend(scenario));
 
   const messages: Anthropic.MessageParam[] = [];
   const toolCalls: ToolCall[] = [];
@@ -44,62 +79,41 @@ export async function runConversation(scenario: Scenario): Promise<Trace> {
   let position = 0;
   let totalApiCalls = 0;
 
-  for (let turnIdx = 0; turnIdx < scenario.conversation.length; turnIdx++) {
-    const userMessage = scenario.conversation[turnIdx];
+  for (const userMessage of scenario.conversation) {
     messages.push({ role: "user", content: userMessage });
 
     for (let round = 0; round < MAX_TOOL_ROUNDS_PER_TURN; round++) {
       totalApiCalls++;
       const response = await client.messages.create({
-        model,
+        model: EVAL_MODEL,
         max_tokens: 8192,
         system: [{ type: "text", text: systemPrompt, cache_control: { type: "ephemeral" } }],
         messages,
         tools: harness.tools,
       });
+      messages.push({ role: "assistant", content: response.content });
 
-      const assistantContent = response.content;
-
-      for (const block of assistantContent) {
-        if (block.type === "text") {
-          textBlocks.push({ text: block.text, position: position++ });
-        } else if (block.type === "tool_use") {
-          toolCalls.push({
-            name: block.name,
-            input: block.input as Record<string, unknown>,
-            id: block.id,
-            position: position++,
-          });
+      for (const block of response.content) {
+        if (block.type === "text") textBlocks.push({ text: block.text, position: position++ });
+        else if (block.type === "tool_use") {
+          toolCalls.push({ name: block.name, input: block.input as Record<string, unknown>, id: block.id, position: position++ });
         }
       }
+      if (response.stop_reason !== "tool_use") break;
 
-      if (response.stop_reason === "tool_use") {
-        messages.push({ role: "assistant", content: assistantContent });
-
-        const toolResultBlocks: Anthropic.ToolResultBlockParam[] = [];
-        for (const block of assistantContent) {
-          if (block.type === "tool_use") {
-            const resultText = dispatch(block.name, block.input as Record<string, unknown>);
-            toolResults.push({
-              toolCallId: block.id,
-              toolName: block.name,
-              text: resultText,
-              position: position++,
-            });
-            toolResultBlocks.push({
-              type: "tool_result",
-              tool_use_id: block.id,
-              content: resultText,
-            });
-          }
-        }
-        messages.push({ role: "user", content: toolResultBlocks });
-      } else {
-        messages.push({ role: "assistant", content: assistantContent });
-        break;
+      const toolResultBlocks: Anthropic.ToolResultBlockParam[] = [];
+      for (const block of response.content) {
+        if (block.type !== "tool_use") continue;
+        const text = dispatch(block.name, block.input as Record<string, unknown>);
+        toolResults.push({ toolCallId: block.id, toolName: block.name, text, position: position++ });
+        toolResultBlocks.push({ type: "tool_result", tool_use_id: block.id, content: text });
+      }
+      messages.push({ role: "user", content: toolResultBlocks });
+      if (round === MAX_TOOL_ROUNDS_PER_TURN - 1) {
+        console.warn(`[${scenario.name}] hit ${MAX_TOOL_ROUNDS_PER_TURN} tool rounds; moving to the next user turn`);
       }
     }
   }
 
-  return buildTrace(messages, toolCalls, toolResults, textBlocks, scenario.conversation.length, totalApiCalls);
+  return { messages, toolCalls, toolResults, textBlocks, numTurns: scenario.conversation.length, totalApiCalls };
 }

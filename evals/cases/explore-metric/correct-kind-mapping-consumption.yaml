@@ -1,0 +1,18 @@
+name: correct-kind-mapping-consumption
+tags:
+  - kind-mapping
+  - hard
+input:
+  user_message: I want to measure total revenue per visitor.
+  context: |-
+    Fact table: factTables/purchase-completed
+      Display name: Fact table for event purchase-completed
+      Timestamp column: _event_time
+      Entities: visitor_id -> entities/visitor
+      Measures: amount, item_count
+      Dimensions: currency, payment_method
+
+    Exposure tables matching entities/visitor:
+    - exposureTables/abc123 — "Exposure for Checkout Redesign" — data until 2026-08-18
+expected:
+  expected_kind: consumption

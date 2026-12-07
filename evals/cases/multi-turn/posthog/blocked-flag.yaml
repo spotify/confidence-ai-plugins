@@ -6,20 +6,6 @@ description: >
 skill: migrate-posthog
 tags: [multi-turn, blocked, safety]
 
-source_flags:
-  - key: internal-tools
-    name: Internal tools access
-    active: true
-    filters:
-      groups:
-        - properties:
-            - key: email
-              operator: icontains
-              value: "@acme.com"
-              type: person
-          rollout_percentage: 100
-    multivariate: null
-
 conversation:
   - |
     /migrate-posthog plan flags

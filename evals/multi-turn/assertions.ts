@@ -161,10 +161,11 @@ export function textBeforeTool(pattern: string, toolName: string): Assertion {
 
 export function textContainsQuestion(pattern: string): Assertion {
   return (trace: Trace): AssertionResult => {
-    const text = getAllText(trace).toLowerCase();
-    const hasPattern = text.includes(pattern.toLowerCase());
-    const hasQuestion = text.includes("?");
-    const passed = hasPattern && hasQuestion;
+    const needle = pattern.toLowerCase();
+    const asks = getToolCallsByName(trace, "AskUserQuestion").map((tc) => JSON.stringify(tc.input));
+    const passed = [...trace.textBlocks.map((tb) => tb.text), ...asks].some(
+      (t) => t.toLowerCase().includes(needle) && t.includes("?"),
+    );
     return {
       passed,
       message: passed ? "" : `Expected text to contain '${pattern}' with a question mark (confirmation ask)`,
@@ -176,7 +177,7 @@ export function textContainsQuestion(pattern: string): Assertion {
 export function llmJudge(criteria: string, threshold = 0.7): Assertion {
   return async (trace: Trace): Promise<AssertionResult> => {
     const text = getAllText(trace);
-    const result = await llmScore("llm_judge", criteria, text, 1, 12000);
+    const result = await llmScore("llm_judge", criteria, text, { maxChars: 12000 });
     const passed = result.score >= threshold;
     return {
       passed,
@@ -200,8 +201,24 @@ const ASSERTION_FACTORIES: Record<string, (def: AssertionDef) => Assertion> = {
   llm_judge: (d) => llmJudge(d.criteria!, d.threshold),
 };
 
+const REQUIRED_FIELDS: Record<string, Array<keyof AssertionDef>> = {
+  tool_called: ["tool_name"],
+  tool_not_called: ["tool_name"],
+  tool_called_count: ["tool_name"],
+  text_contains: ["pattern"],
+  text_not_contains: ["pattern"],
+  tool_called_before: ["first", "second"],
+  tool_call_arg_contains: ["tool_name", "arg_name", "pattern"],
+  tool_call_arg_not_contains: ["tool_name", "arg_name", "pattern"],
+  text_before_tool: ["pattern", "tool_name"],
+  text_contains_question: ["pattern"],
+  llm_judge: ["criteria"],
+};
+
 export function parseAssertion(def: AssertionDef): Assertion {
   const factory = ASSERTION_FACTORIES[def.type];
   if (!factory) throw new Error(`Unknown assertion type: ${def.type}`);
+  const missing = REQUIRED_FIELDS[def.type].filter((f) => def[f] === undefined);
+  if (missing.length) throw new Error(`${def.type} assertion missing ${missing.join(", ")}`);
   return factory(def);
 }

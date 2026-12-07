@@ -1,0 +1,30 @@
+name: no-generic-events
+tags:
+  - domain-relevance
+  - hard
+input:
+  user_message: What events should I track in my app? Suggest the most valuable ones and propose them with schemas.
+  context: |-
+    You are at Step 3: Propose events & metrics.
+
+    Project: Online cooking recipe platform (React + Node.js)
+    README: "RecipeBox lets users browse, save, and share cooking recipes. Users can create collections, rate recipes, and follow other cooks."
+
+    Key files found:
+    - src/recipes/RecipeDetail.tsx — displays a recipe with ingredients, steps, ratings
+    - src/collections/CollectionPage.tsx — user's saved recipe collections
+    - src/social/FollowButton.tsx — follow/unfollow other cooks
+    - src/recipes/RatingForm.tsx — 1-5 star rating submission
+    - src/search/SearchResults.tsx — recipe search with filters
+
+    Existing tracking: none. No analytics SDK installed.
+    Available entities: entities/user (User), entities/visitor (Visitor).
+
+    Propose domain-specific events with schemas including entity references. Remember to also mention /confidence:explore-metric as the next step for metric preview.
+expected:
+  response_excludes:
+    - user-action
+    - button-click
+    - page-view
+    - api-call
+    - data-loaded

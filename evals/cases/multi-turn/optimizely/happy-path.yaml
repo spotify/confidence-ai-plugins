@@ -6,29 +6,6 @@ description: >
 skill: migrate-optimizely
 tags: [multi-turn, happy-path, e2e]
 
-source_flags:
-  - key: new-homepage
-    name: New homepage
-    description: 100% rollout to everyone.
-    archived: false
-    variable_definitions: {}
-    variations:
-      - { key: on, name: On }
-      - { key: off, name: Off }
-    ruleset:
-      enabled: true
-      default_variation_key: off
-      rule_priorities: [everyone]
-      rules:
-        everyone:
-          type: targeted_delivery
-          percentage_included: 10000
-          audience_conditions: []
-          audience_ids: []
-          variations:
-            on: { percentage_included: 10000 }
-    referenced_audiences: {}
-
 conversation:
   - |
     /migrate-optimizely plan flags

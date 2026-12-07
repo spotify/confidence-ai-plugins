@@ -3,11 +3,6 @@
 import re
 import sys
 
-SCORERS = [
-    "ScopeClassification", "FlagShape", "PlanContent", "NamingRules",
-    "Tone", "Communication", "EducateFirst", "Visualization",
-]
-
 
 def main() -> None:
     text = open(sys.argv[1]).read() if len(sys.argv) > 1 else sys.stdin.read()
@@ -18,7 +13,7 @@ def main() -> None:
     blocks = re.split(r"=+SUMMARY=+", text)[1:]
     rows = []
     for block in blocks:
-        name_m = re.search(r"^([a-z]+)-full-skill\S*(?:\s+compared to\s+\S+)?:?", block.strip(), re.M)
+        name_m = re.search(r"^(\S+?)(?:-full-skill)?(?:-v\d+)?(?:\s+compared to\s+\S+)?:?$", block.strip(), re.M)
         skill = name_m.group(1) if name_m else f"run{len(rows) + 1}"
         scores = {}
         for m in re.finditer(r"([\d.]+)%(?:\s*\(([-+][\d.]+)%\))?\s+'(\w+)'\s+score", block):
@@ -35,12 +30,11 @@ def main() -> None:
         print("No eval summaries found in output.")
         return
 
-    header = "| Skill | " + " | ".join(SCORERS) + " |"
-    sep = "|" + "---|" * (len(SCORERS) + 1)
-    print(header)
-    print(sep)
+    scorers = list(dict.fromkeys(name for _, scores in rows for name in scores))
+    print("| Skill | " + " | ".join(scorers) + " |")
+    print("|" + "---|" * (len(scorers) + 1))
     for skill, scores in rows:
-        cells = [scores.get(s, "—") for s in SCORERS]
+        cells = [scores.get(s, "—") for s in scorers]
         print(f"| {skill} | " + " | ".join(cells) + " |")
 
     urls = re.findall(r"https://www\.braintrust\.dev\S+", text)

@@ -1,0 +1,17 @@
+name: ux-educate-then-ask
+tags:
+  - ux
+  - educate
+input:
+  user_message: Set up event tracking for my payment processing API.
+  context: |-
+    You are at Step 3: Propose events & metrics.
+
+    Project: Node.js API server.
+    README: "Payment processing API for merchants. Handles charges, refunds, disputes, and payouts."
+    Key files: src/payments/processPayment.ts, src/refunds/processRefund.ts, src/disputes/handleDispute.ts
+    Existing tracking: none.
+    Available entities: entities/merchant (Merchant), entities/user (User).
+
+    Propose events with schemas. Explain concepts before asking the user to choose. Remember to mention /confidence:explore-metric.
+expected: {}

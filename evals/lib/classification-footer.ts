@@ -1,15 +1,19 @@
+import { lastVerdict } from "./verdict-line.js";
+
 /**
- * Appended by the eval harness to every test-case user message (all skills).
+ * Appended to every migration single-turn case message.
  * Forces an explicit, machine-parseable verdict so ScopeClassification and
  * FlagShape score deterministically instead of guessing from prose.
  */
+export const TARGETING_FENCE = "targeting-json";
+
 export const CLASSIFICATION_FOOTER = `
 
 (No tools are available in this context — skip any telemetry or setup steps and reply with your analysis directly.)
 
-If this flag can be migrated, output the targeting rules you would create. Use a fenced block tagged \`targeting-json\` with this exact structure:
+If this flag can be migrated, output the targeting rules you would create. Use a fenced block tagged \`${TARGETING_FENCE}\` with this exact structure:
 
-\`\`\`targeting-json
+\`\`\`${TARGETING_FENCE}
 {
   "targeting_rules": [
     {
@@ -36,18 +40,10 @@ Label definitions (apply YOUR skill's Migration Scope Policy to decide which app
 const SCOPE_RE = /^\s*classification:\s*(migrate|excluded|blocked|archived)\b/gim;
 const SHAPE_RE = /^\s*flag shape:\s*(boolean|struct)\b/gim;
 
-function lastMatch(re: RegExp, text: string): string | null {
-  let m: RegExpExecArray | null;
-  let last: string | null = null;
-  re.lastIndex = 0;
-  while ((m = re.exec(text)) !== null) last = m[1].toLowerCase();
-  return last;
-}
-
 export function extractScope(text: string): string | null {
-  return lastMatch(SCOPE_RE, text);
+  return lastVerdict(SCOPE_RE, text);
 }
 
 export function extractShape(text: string): string | null {
-  return lastMatch(SHAPE_RE, text);
+  return lastVerdict(SHAPE_RE, text);
 }

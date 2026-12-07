@@ -1,0 +1,19 @@
+name: entity-reference-required
+tags:
+  - entity-ref
+  - hard
+input:
+  user_message: "Create the event definition for purchase-completed with fields: user_id (string, identifies the buyer), amount (number), currency (string), and item_count (integer)."
+  context: |-
+    You have already completed Steps 1-3. The project has been scanned, existing instrumentation discovered, and event candidates identified. The user has selected the events they want. You are now at Step 4: Create event definitions. Proceed with creating the event definitions and continue through the remaining steps.
+
+    Available entities from listEntities:
+    - entities/user (User, primary key: string)
+    - entities/visitor (Visitor, primary key: string)
+
+    The app uses @spotify-confidence/sdk with confidence.track().
+    The user selected these events: purchase-completed.
+expected:
+  response_includes:
+    - entityReference
+    - entity

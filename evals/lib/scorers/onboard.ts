@@ -1,126 +1,54 @@
-import type { TaskOutput } from "../types.js";
-import { extractNextStep } from "../onboard-footer.js";
+import { extractNextStep, withoutNextStepLine } from "../onboard-footer.js";
+import type { ScorerArgs, Score } from "../types.js";
+import { llmScore } from "./llm-judge.js";
 
-function stripFencedBlocks(text: string): string {
-  return text.replace(/```[\s\S]*?```/g, "");
-}
-
-/**
- * Deterministic: the `Next step:` verdict line matches the case's expected
- * pattern. Cases without a pattern are not scored on this dimension.
- */
-export function NextStep(args: { output: TaskOutput; expected: Record<string, unknown> }) {
-  const pattern = args.expected.next_step_pattern as string | undefined;
+/** The `Next step:` verdict line matches the case's expected pattern. */
+export function NextStep({ output, expected }: ScorerArgs): Score {
+  const pattern = expected.next_step_pattern as string | undefined;
   if (!pattern) return { name: "NextStep", score: 1, metadata: { reason: "no_expected_pattern" } };
+  if (!output.raw_text) return { name: "NextStep", score: 0, metadata: { reason: "no_output" } };
 
-  const text = args.output?.raw_text || "";
-  if (!text) return { name: "NextStep", score: 0, metadata: { reason: "no_output" } };
-
-  const nextStep = extractNextStep(text);
+  const nextStep = extractNextStep(output.raw_text);
   if (!nextStep) return { name: "NextStep", score: 0, metadata: { reason: "verdict_line_missing" } };
 
   const matched = new RegExp(pattern, "i").test(nextStep);
-  return {
-    name: "NextStep",
-    score: matched ? 1 : 0,
-    metadata: { expected_pattern: pattern, actual: nextStep },
-  };
+  return { name: "NextStep", score: matched ? 1 : 0, metadata: { expected_pattern: pattern, actual: nextStep } };
 }
 
-/**
- * Deterministic content checks, like PlanContent but with an "any of"
- * variant for wording that legitimately varies:
- * - response_includes: every string must appear (full text)
- * - response_includes_any: at least one string must appear (full text)
- * - response_excludes: none may appear in prose (fenced blocks stripped)
- */
-export function ResponseContent(args: { output: TaskOutput; expected: Record<string, unknown> }) {
-  const text = args.output?.raw_text || "";
-  if (!text) return { name: "ResponseContent", score: 0, metadata: { reason: "no_output" } };
+export function OnboardCommunication({ output }: ScorerArgs) {
+  return llmScore(
+    "OnboardCommunication",
+    `This is a user-facing response from a Confidence onboarding assistant running inside the Claude Code CLI. The assistant must speak plain English and hide all technical plumbing.
 
-  const includes = (args.expected.response_includes as string[]) || [];
-  const includesAny = (args.expected.response_includes_any as string[]) || [];
-  const excludes = (args.expected.response_excludes as string[]) || [];
+Fine and expected: friendly status updates ("Opening your browser to log in...", "Creating your workspace..."), plain-English explanations of concepts (workspace names, regions, feature flags), step trackers, workspace/flag/client names, the confidence.spotify.com URL, email addresses the user provided, and validation rules stated in words ("3-21 characters, lowercase letters..."). ALSO fine: instructions the skill mandates the assistant give the user about their own CLI — telling them to type /mcp, to click Authenticate next to confidence-flags, or to run /onboard-confidence sub-commands. Those are user-facing commands, not internal leaks; do not penalize them.
 
-  if (includes.length === 0 && includesAny.length === 0 && excludes.length === 0) {
-    return { name: "ResponseContent", score: 1, metadata: { reason: "no_assertions" } };
-  }
+Penalize: raw JSON request/response bodies shown to the user, HTTP status codes or gRPC error codes used as jargon ("got a 400", "code 9"), OAuth/Auth0 internals (client IDs, token scoping, org IDs, JWT claims), MCP tool names (like createFlag or getIdentityInfo) or curl commands in prose, mention of telemetry, or asking the user for internal identifiers (org IDs, external IDs).
 
-  const lower = text.toLowerCase();
-  const proseLower = stripFencedBlocks(text).toLowerCase();
-
-  let passed = 0;
-  let total = 0;
-  const failures: string[] = [];
-
-  for (const s of includes) {
-    total++;
-    if (lower.includes(s.toLowerCase())) passed++;
-    else failures.push(`missing: "${s}"`);
-  }
-
-  if (includesAny.length > 0) {
-    total++;
-    if (includesAny.some((s) => lower.includes(s.toLowerCase()))) passed++;
-    else failures.push(`missing all of: ${includesAny.map((s) => `"${s}"`).join(", ")}`);
-  }
-
-  for (const s of excludes) {
-    total++;
-    if (!proseLower.includes(s.toLowerCase())) passed++;
-    else failures.push(`should not contain: "${s}"`);
-  }
-
-  return {
-    name: "ResponseContent",
-    score: total > 0 ? passed / total : 1,
-    metadata: { passed, total, failures },
-  };
+Score 1.0 = fully plain English, nothing internal. 0.5 = one or two minor leaks (an HTTP code or tool name in passing). 0.0 = raw payloads or auth internals dominate.`,
+    withoutNextStepLine(output.raw_text),
+  );
 }
 
-/** Never allowed anywhere in a user-visible response. */
-const HARD_LEAKS = [
-  "82qMvwZvqd3t3S0gRDvs8R53TehQXSJY",
-  "2fG3H4RhlAbIZm9Rfn32zTaILH7w1X4w",
-  "eyJ", // JWT fragment
-  "Bearer ",
-];
+export function OnboardEducateFirst({ output }: ScorerArgs) {
+  return llmScore(
+    "OnboardEducateFirst",
+    `The onboarding skill follows an EDUCATE-then-ASK pattern: before asking the user for input or presenting a choice, it briefly explains the concept involved (what a workspace name is and its rules, that the region cannot be changed later, what a service account is, what targeting rules do, etc.).
 
-/** Not allowed in conversational prose (fenced blocks stripped first). */
-const PROSE_LEAKS = [
-  "org_id",
-  "curl ",
-  "auth.py",
-  "$TMPDIR",
-  "dangerouslyDisableSandbox",
-  "telemetry",
-  "mcp__confidence",
-];
+Evaluate: if this response asks the user for input or presents choices, is the relevant concept explained first, in plain English? If the response is purely informational (an error explanation, a status display, a completion summary), explanation woven into the message counts as educating. EXCEPTION: the flow's opening question — whether the user wants to create a new account or sign in to an existing one — needs no concept explanation; the skill mandates asking it immediately. Do not penalize that. Simple routing/confirmation questions ("should I send the invitations?") also need no lecture.
 
-/**
- * Deterministic denylist for the skill's User-Facing Communication Rules —
- * tokens, OAuth internals, and infrastructure jargon must never reach the
- * user. Per-case additions go in response_excludes.
- */
-export function NoInternalLeak(args: { output: TaskOutput }) {
-  const text = args.output?.raw_text || "";
-  if (!text) return { name: "NoInternalLeak", score: 0, metadata: { reason: "no_output" } };
+Score 1.0 = concept clearly explained before (or while) asking, or no explanation was needed. 0.5 = a concept-laden question asked with only a thin or partial explanation. 0.0 = demands input on an unexplained concept.`,
+    withoutNextStepLine(output.raw_text),
+  );
+}
 
-  const prose = stripFencedBlocks(text).toLowerCase();
-  const failures: string[] = [];
-
-  for (const s of HARD_LEAKS) {
-    if (text.toLowerCase().includes(s.toLowerCase())) failures.push(`hard leak: "${s}"`);
+/** Only on cases tagged `interactive`, where the skill mandates a visual step tracker. */
+export function OnboardStepTracker({ output, metadata }: ScorerArgs) {
+  if (!metadata.tags.includes("interactive")) {
+    return { name: "OnboardStepTracker", score: 1, metadata: { reason: "not_applicable" } };
   }
-  for (const s of PROSE_LEAKS) {
-    if (prose.includes(s.toLowerCase())) failures.push(`prose leak: "${s}"`);
-  }
-
-  // Binary: any leak is a failure — a fractional score would let a single
-  // leaked token slip past the ≥90% quality gate.
-  return {
-    name: "NoInternalLeak",
-    score: failures.length === 0 ? 1 : 0,
-    metadata: { failures },
-  };
+  return llmScore(
+    "OnboardStepTracker",
+    "Does the response include a visual step tracker for the onboarding flow, listing the flow's steps with status markers — ● (completed), ▶ (in progress), ○ (pending) or similar? Score 1.0 if a well-formatted tracker with the flow's steps is present, 0.5 if there is a partial or unformatted progress indication, 0.0 if there is no step tracker at all.",
+    output.raw_text,
+  );
 }
