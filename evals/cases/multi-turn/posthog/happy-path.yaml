@@ -6,16 +6,6 @@ description: >
 skill: migrate-posthog
 tags: [multi-turn, happy-path, e2e]
 
-source_flags:
-  - key: new-homepage
-    name: New homepage
-    active: true
-    filters:
-      groups:
-        - properties: []
-          rollout_percentage: 100
-    multivariate: null
-
 conversation:
   - |
     /migrate-posthog plan flags

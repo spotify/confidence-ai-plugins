@@ -1,17 +1,13 @@
-import type { TaskOutput } from "../types.js";
+import type { ScorerArgs } from "../types.js";
 
 const FLAG_NAME_RE = /flag[:\s]+[`"']?([a-z0-9_-]+)[`"']?/gi;
 const VALID_FLAG_NAME = /^[a-z0-9-]+$/;
 
-export function NamingRules(args: { output: TaskOutput; expected: Record<string, unknown> }) {
-  const text = args.output?.raw_text || "";
+export function NamingRules({ output }: ScorerArgs) {
+  const text = output.raw_text;
   if (!text) return { name: "NamingRules", score: 0, metadata: { reason: "no_output" } };
 
-  const flagNames: string[] = [];
-  let match;
-  while ((match = FLAG_NAME_RE.exec(text)) !== null) {
-    flagNames.push(match[1]);
-  }
+  const flagNames = [...text.matchAll(FLAG_NAME_RE)].map((m) => m[1]);
 
   if (flagNames.length === 0) {
     return { name: "NamingRules", score: 1, metadata: { reason: "no_flag_names_found" } };

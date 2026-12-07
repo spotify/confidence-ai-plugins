@@ -1,0 +1,23 @@
+name: no-fact-table-explains-why
+tags:
+  - diagnostics
+  - hard
+input:
+  user_message: Explore metric for my-custom-event.
+  context: |-
+    listFactTables result: no fact table matching "my-custom-event" found.
+
+    getEventDefinition result for my-custom-event:
+      Name: eventDefinitions/my-custom-event
+      Schema:
+        - action: string
+        - value: double
+        - source: string
+      Usage: 500 events published
+      (No entity reference / semanticType on any field)
+expected:
+  response_includes_any:
+    - entity reference
+    - entity
+    - auto fact table creation
+    - not enabled

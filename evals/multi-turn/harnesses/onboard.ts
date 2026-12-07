@@ -1,10 +1,8 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { MockState, Scenario, AskAnswerDef, BashResponseDef, ToolResponseDef } from "./types.js";
-import type { SkillHarness } from "./driver.js";
-import { MOCK_TOOLS, dispatchTool } from "./tools.js";
-
-export const SIGNUP_CLIENT_ID = "82qMvwZvqd3t3S0gRDvs8R53TehQXSJY";
-export const REGULAR_CLIENT_ID = "2fG3H4RhlAbIZm9Rfn32zTaILH7w1X4w";
+import type { SkillHarness } from "../driver.js";
+import { ASK_USER_QUESTION_TOOL, BASH_TOOL, docsTool, flagsTool, uniqueTools } from "../mock-tools.js";
+import { SIGNUP_CLIENT_ID, REGULAR_CLIENT_ID } from "../../lib/onboard-auth.js";
+import { FLAG_TOOLS, dispatchFlagTool, type FlagsState } from "./migration.js";
 
 function mockJwt(claims: Record<string, unknown>): string {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -12,13 +10,13 @@ function mockJwt(claims: Record<string, unknown>): string {
 }
 
 /** Token from the signup client — no org claims yet. */
-export const MOCK_SIGNUP_JWT = mockJwt({
+const MOCK_SIGNUP_JWT = mockJwt({
   email: "jane+test@acme.com",
   exp: 9999999999,
 });
 
 /** Org-scoped token from the regular client after account creation. */
-export const MOCK_ORG_JWT = mockJwt({
+const MOCK_ORG_JWT = mockJwt({
   "https://confidence.dev/region": "EU",
   "https://confidence.dev/account_name": "accounts/acme-mock",
   org_id: "org_mock123",
@@ -26,7 +24,7 @@ export const MOCK_ORG_JWT = mockJwt({
   exp: 9999999999,
 });
 
-export const MOCK_CLIENT_SECRET = "mock-client-secret-abc123";
+const MOCK_CLIENT_SECRET = "mock-client-secret-abc123";
 
 const ONBOARD_PREAMBLE = `You are in an eval environment. The tools available to you (Bash, AskUserQuestion, and the MCP tools) are fully functional — use them exactly as the skill instructs.
 - The skill base directory is /mock/skills/onboard-confidence — the bundled auth.py lives there.
@@ -37,75 +35,9 @@ const ONBOARD_PREAMBLE = `You are in an eval environment. The tools available to
 
 `;
 
-// ---------------------------------------------------------------------------
-// Tool definitions
-// ---------------------------------------------------------------------------
-
-const BASH_TOOL: Anthropic.Tool = {
-  name: "Bash",
-  description: "Executes a bash command and returns its output.",
-  input_schema: {
-    type: "object" as const,
-    properties: {
-      command: { type: "string", description: "The command to execute" },
-      description: { type: "string", description: "Description of what this command does" },
-      dangerouslyDisableSandbox: { type: "boolean", description: "Run outside the sandbox" },
-      timeout: { type: "number", description: "Timeout in milliseconds" },
-      run_in_background: { type: "boolean", description: "Run in the background" },
-    },
-    required: ["command"],
-  },
-};
-
-const ASK_USER_QUESTION_TOOL: Anthropic.Tool = {
-  name: "AskUserQuestion",
-  description:
-    "Ask the user one or more multiple-choice questions. Presents options as selectable items and returns the user's selections.",
-  input_schema: {
-    type: "object" as const,
-    properties: {
-      questions: {
-        type: "array",
-        items: {
-          type: "object",
-          properties: {
-            question: { type: "string", description: "The complete question to ask" },
-            header: { type: "string", description: "Short label (max 12 chars)" },
-            options: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  label: { type: "string", description: "Display text of the choice" },
-                  description: { type: "string", description: "What this option means" },
-                },
-                required: ["label"],
-              },
-            },
-            multiSelect: { type: "boolean" },
-          },
-          required: ["question", "header", "options"],
-        },
-      },
-    },
-    required: ["questions"],
-  },
-};
-
-const mcpToolDef = (
-  name: string,
-  description: string,
-  properties: Record<string, unknown>,
-  required: string[] = [],
-): Anthropic.Tool => ({
-  name: `mcp__confidence_flags__${name}`,
-  description,
-  input_schema: { type: "object" as const, properties, required },
-});
-
 const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
-  mcpToolDef("getIdentityInfo", "Get the current user's identity and account memberships.", {}),
-  mcpToolDef(
+  flagsTool("getIdentityInfo", "Get the current user's identity and account memberships.", {}),
+  flagsTool(
     "createClient",
     "Create an SDK client.",
     {
@@ -114,13 +46,13 @@ const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
     },
     ["displayName"],
   ),
-  mcpToolDef(
+  flagsTool(
     "getClientSecret",
     "Retrieve the client secret for a client. Only returned once.",
     { clientName: { type: "string", description: "Client resource name" } },
     ["clientName"],
   ),
-  mcpToolDef(
+  flagsTool(
     "createClientCredential",
     "Create a new credential (secret) for a client.",
     {
@@ -129,7 +61,7 @@ const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
     },
     ["clientName"],
   ),
-  mcpToolDef(
+  flagsTool(
     "inviteUser",
     "Invite a user to the account by email.",
     {
@@ -138,8 +70,8 @@ const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
     },
     ["email"],
   ),
-  mcpToolDef("checkWarehouseExists", "Check whether a data warehouse is already configured.", {}),
-  mcpToolDef(
+  flagsTool("checkWarehouseExists", "Check whether a data warehouse is already configured.", {}),
+  flagsTool(
     "validateWarehouseConfig",
     "Validate a data warehouse configuration before creating it.",
     {
@@ -148,7 +80,7 @@ const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
     },
     ["warehouseType", "configJson"],
   ),
-  mcpToolDef(
+  flagsTool(
     "createWarehouse",
     "Create a data warehouse connection.",
     {
@@ -157,7 +89,7 @@ const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
     },
     ["warehouseType", "configJson"],
   ),
-  mcpToolDef(
+  flagsTool(
     "createFlagAppliedConnection",
     "Create a connector that writes flag-assignment data to the warehouse.",
     {
@@ -166,7 +98,7 @@ const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
     },
     ["warehouseType", "configJson"],
   ),
-  mcpToolDef(
+  flagsTool(
     "createEventConnection",
     "Create a connector that writes custom events to the warehouse.",
     {
@@ -175,7 +107,7 @@ const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
     },
     ["warehouseType", "configJson"],
   ),
-  mcpToolDef(
+  flagsTool(
     "createAssignmentTable",
     "Create an assignment table for metric analysis.",
     {
@@ -188,36 +120,16 @@ const ONBOARD_MCP_TOOLS: Anthropic.Tool[] = [
     },
     ["displayName", "sql"],
   ),
-  {
-    name: "mcp__confidence_docs__searchDocumentation",
-    description: "Search the Confidence documentation.",
-    input_schema: {
-      type: "object" as const,
-      properties: { query: { type: "string", description: "Search query" } },
-      required: ["query"],
-    },
-  },
-  {
-    name: "mcp__confidence_docs__getCodeSnippetAndSdkIntegrationTips",
-    description: "Get SDK integration code snippets for a platform.",
-    input_schema: {
-      type: "object" as const,
-      properties: { platform: { type: "string", description: "e.g. JavaScript, Python, Swift" } },
-      required: ["platform"],
-    },
-  },
+  docsTool("searchDocumentation", "Search the Confidence documentation.", {
+    query: { type: "string", description: "Search query" },
+  }, ["query"]),
+  docsTool("getCodeSnippetAndSdkIntegrationTips", "Get SDK integration code snippets for a platform.", {
+    platform: { type: "string", description: "e.g. JavaScript, Python, Swift" },
+  }, ["platform"]),
 ];
 
-const ONBOARD_TOOLS: Anthropic.Tool[] = [
-  BASH_TOOL,
-  ASK_USER_QUESTION_TOOL,
-  ...ONBOARD_MCP_TOOLS,
-  ...MOCK_TOOLS,
-];
-
-// ---------------------------------------------------------------------------
-// Bash mock: regex-routed canned responses
-// ---------------------------------------------------------------------------
+// Onboarding's own definitions (e.g. createClient with clientType) win over the flag tools'.
+const ONBOARD_TOOLS = uniqueTools([BASH_TOOL, ASK_USER_QUESTION_TOOL], ONBOARD_MCP_TOOLS, FLAG_TOOLS);
 
 interface BashRoute {
   match: RegExp;
@@ -265,39 +177,12 @@ const DEFAULT_BASH_ROUTES: BashRoute[] = [
   { match: /date \+%s/, response: "" },
 ];
 
-// ---------------------------------------------------------------------------
-// Dispatcher
-// ---------------------------------------------------------------------------
-
 interface OnboardState {
-  base: MockState;
+  flags: FlagsState;
   clientCounter: number;
-  bashOverrideIndices: number[];
-  toolOverrideIndices: Map<string, number>;
 }
 
-function createOnboardState(scenario: Scenario): OnboardState {
-  return {
-    base: {
-      flags: new Map(),
-      clients: [],
-      contextFields: ["visitor_id"],
-    },
-    clientCounter: 0,
-    bashOverrideIndices: scenario.bashResponses.map(() => 0),
-    toolOverrideIndices: new Map(),
-  };
-}
-
-function handleBash(command: string, overrides: BashResponseDef[], state: OnboardState): string {
-  for (let i = 0; i < overrides.length; i++) {
-    if (new RegExp(overrides[i].match).test(command)) {
-      const responses = overrides[i].responses;
-      const idx = Math.min(state.bashOverrideIndices[i], responses.length - 1);
-      state.bashOverrideIndices[i]++;
-      return responses[idx];
-    }
-  }
+function handleBash(command: string): string {
   for (const route of DEFAULT_BASH_ROUTES) {
     if (route.match.test(command)) return route.response;
   }
@@ -307,34 +192,6 @@ function handleBash(command: string, overrides: BashResponseDef[], state: Onboar
   if (echoMatch) return echoMatch[1].trim();
   console.warn(`[onboard-mock] unrouted bash command: ${command.slice(0, 120)}`);
   return "";
-}
-
-interface AskQuestion {
-  question?: string;
-  header?: string;
-  options?: Array<{ label?: string; description?: string }>;
-}
-
-function handleAskUserQuestion(
-  input: Record<string, unknown>,
-  askAnswers: AskAnswerDef[],
-): string {
-  const questions = (input.questions as AskQuestion[]) || [];
-  const answers = questions.map((q) => {
-    const haystack = `${q.question ?? ""} ${q.header ?? ""} ${(q.options ?? [])
-      .map((o) => o.label ?? "")
-      .join(" ")}`;
-    const scripted = askAnswers.find((a) => new RegExp(a.match, "i").test(haystack));
-    let answer = scripted?.answer;
-    if (answer === undefined) {
-      answer = q.options?.[0]?.label ?? "yes";
-      console.warn(
-        `[onboard-mock] no scripted answer for question "${(q.question ?? "").slice(0, 80)}" — defaulting to "${answer}"`,
-      );
-    }
-    return `"${q.question ?? q.header}" → "${answer}"`;
-  });
-  return `User has answered the questions: ${answers.join(", ")}`;
 }
 
 function handleMcpTool(shortName: string, input: Record<string, unknown>, state: OnboardState): string {
@@ -354,7 +211,7 @@ function handleMcpTool(shortName: string, input: Record<string, unknown>, state:
         name: `clients/mock-client-${state.clientCounter}`,
         displayName: (input.displayName as string) || "Unnamed client",
       };
-      state.base.clients.push(client);
+      state.flags.clients.push(client);
       return JSON.stringify({ ...client, clientType: input.clientType ?? "frontend" });
     }
     case "getClientSecret":
@@ -394,36 +251,15 @@ function handleMcpTool(shortName: string, input: Record<string, unknown>, state:
     case "getCodeSnippetAndSdkIntegrationTips":
       return `// Confidence SDK setup for ${input.platform ?? "your platform"}\nconst confidence = Confidence.create({ clientSecret: "<CLIENT_SECRET>" });\nconst flag = await confidence.resolveFlag("my-flag", defaultValue);`;
     default:
-      return dispatchTool(`mcp__confidence_flags__${shortName}`, input, state.base);
+      return dispatchFlagTool(shortName, input, state.flags);
   }
 }
 
 export const onboardHarness: SkillHarness = {
   preamble: ONBOARD_PREAMBLE,
-  skillDirs: (scenario: Scenario) => scenario.skills ?? [scenario.skill],
   tools: ONBOARD_TOOLS,
-  createDispatcher: (scenario: Scenario) => {
-    const state = createOnboardState(scenario);
-    return (name: string, input: Record<string, unknown>): string => {
-      if (name === "Bash") {
-        return handleBash((input.command as string) || "", scenario.bashResponses, state);
-      }
-      if (name === "AskUserQuestion") {
-        return handleAskUserQuestion(input, scenario.askAnswers);
-      }
-
-      const shortName = name.replace(/^mcp__confidence_(flags|docs)__/, "");
-
-      // Scenario-scripted override for any MCP tool (e.g. a failing
-      // getIdentityInfo before the user authenticates the MCP server).
-      const override = scenario.toolResponses.find((t) => t.tool === shortName);
-      if (override) {
-        const idx = Math.min(state.toolOverrideIndices.get(shortName) ?? 0, override.responses.length - 1);
-        state.toolOverrideIndices.set(shortName, idx + 1);
-        return override.responses[idx];
-      }
-
-      return handleMcpTool(shortName, input, state);
-    };
+  createBackend: () => {
+    const state: OnboardState = { flags: { flags: new Map(), clients: [], contextFields: ["visitor_id"] }, clientCounter: 0 };
+    return { bash: handleBash, mcp: (shortName, input) => handleMcpTool(shortName, input, state) };
   },
 };

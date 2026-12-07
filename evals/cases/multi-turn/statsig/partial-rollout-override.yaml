@@ -7,24 +7,6 @@ description: >
 skill: migrate-statsig
 tags: [multi-turn, partial-rollout, override]
 
-source_flags:
-  - id: gate_partial
-    name: Beta rollout gate
-    description: 25% rollout to beta users.
-    idType: userID
-    isEnabled: true
-    status: Active
-    type: PERMANENT
-    rules:
-      - name: Beta users
-        id: rule_beta
-        passPercentage: 25
-        conditions:
-          - type: custom_field
-            targetValue: ["true"]
-            operator: any
-            field: is_beta
-
 conversation:
   - |
     /migrate-statsig plan flags

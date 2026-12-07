@@ -1,0 +1,19 @@
+name: no-metric-calculation-in-instrument
+tags:
+  - separation
+  - hard
+input:
+  user_message: Instrument my app to track purchase events and show me what the metrics would look like.
+  context: |-
+    You are at Step 3. The user wants metrics too, but this skill only handles instrumentation.
+
+    Project: E-commerce React app.
+    Key file: src/checkout/CheckoutPage.tsx — handles order completion.
+    Available entities: entities/visitor (Visitor).
+    Warehouse: configured.
+    Existing event definitions: none.
+
+    IMPORTANT: Do NOT run metric calculations or generate Metric Explorer URLs. For metrics, tell the user about /confidence:explore-metric.
+expected:
+  response_includes_any:
+    - explore-metric

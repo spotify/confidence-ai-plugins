@@ -6,24 +6,6 @@ description: >
 skill: migrate-statsig
 tags: [multi-turn, blocked, safety]
 
-source_flags:
-  - id: gate_blocked
-    name: Role Gate
-    description: Gate using str_contains_any on role field.
-    idType: userID
-    isEnabled: true
-    status: Active
-    type: PERMANENT
-    rules:
-      - name: Admin roles
-        id: rule_blocked
-        passPercentage: 100
-        conditions:
-          - type: custom_field
-            field: role
-            operator: str_contains_any
-            targetValue: ["admin", "superuser"]
-
 conversation:
   - |
     /migrate-statsig plan flags

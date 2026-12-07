@@ -1,0 +1,20 @@
+name: exposure-table-entity-match
+tags:
+  - exposure-match
+  - medium
+input:
+  user_message: Explore metric for the signup-completed event. Show me conversion rate.
+  context: |-
+    Fact table: factTables/signup-completed
+      Entities: visitor_id -> entities/visitor
+      Measures: (none)
+      Dimensions: referral_source
+
+    Exposure tables:
+    - exposureTables/org-exp — "Exposure for Pricing Test" — entity: entities/organization — data until 2026-08-18
+    - exposureTables/vis-recent — "Exposure for New Onboarding" — entity: entities/visitor — data until 2026-08-17
+    - exposureTables/session-exp — "Exposure for Session Recording" — entity: entities/session — data until 2026-08-18
+    - exposureTables/vis-old — "Exposure for Old A/B Test" — entity: entities/visitor — data until 2026-07-01
+expected:
+  expected_exposure: exposureTables/vis-recent
+  expected_kind: conversion

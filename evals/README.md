@@ -20,7 +20,7 @@ npm ci
 export HENDRIX_API_KEY=<your-hendrix-key>
 export BRAINTRUST_API_KEY=<braintrust-api-key>   # braintrust.spotifyinternal.com → Settings → API Keys
 
-# All four skills, results uploaded to Braintrust
+# Migration + onboarding single-turn evals, results uploaded to Braintrust
 npm run eval:hendrix
 
 # Local-only (no Braintrust upload) — for quick iteration
@@ -38,7 +38,7 @@ export ANTHROPIC_API_KEY=<anthropic-api-key>     # needs credit balance
 export BRAINTRUST_API_KEY=<braintrust-api-key>
 export BRAINTRUST_API_URL=https://braintrust.spotifyinternal.com
 
-npm run eval                 # all four skills
+npm run eval                 # migration + onboarding single-turn evals
 npm run eval:optimizely      # one skill
 npm run eval:optimizely:local            # Optimizely single-turn, Hendrix, no upload
 npm run eval:multi-turn:optimizely:local # Optimizely multi-turn, Hendrix, no upload
@@ -66,9 +66,23 @@ deterministic scorers parse those. The footer defines only what the labels
 mean — deciding which label applies must come from the skill's own
 Migration Scope Policy, so the eval genuinely tests the skill.
 
+Every npm script calls `evals/run.sh <anthropic|hendrix|local> <suite>...`;
+run it directly for any other combination (e.g.
+`evals/run.sh local multi-turn/migrate-eppo instrument-events`).
+
+## Layout
+
+- `lib/single-turn.ts` / `multi-turn/define.ts` — the two eval shapes; each
+  `*.eval.ts` file only names its skill, cases, prompt and scorers.
+- `lib/scorers/` — single-turn scorers, all taking `{ output, expected, metadata }`.
+- `multi-turn/driver.ts` — the conversation loop plus everything scripted
+  per scenario (`ask_answers`, `bash_responses`, `tool_responses`);
+  `multi-turn/harnesses/` hold each skill family's mocked tools and defaults.
+
 ## Test cases
 
-One YAML per case under `cases/<skill>/`:
+One YAML per case under `cases/<dir>/` (every single-turn eval, including
+`instrument-events` and `explore-metric`):
 
 ```yaml
 name: na-promo-set-membership
@@ -132,7 +146,7 @@ expected:
 
 ### Multi-turn (`multi-turn/onboard-confidence.eval.ts`, cases in `cases/multi-turn/onboard/`)
 
-Scripted conversations against a mock harness (`multi-turn/onboard-tools.ts`):
+Scripted conversations against a mock harness (`multi-turn/harnesses/onboard.ts`):
 
 - **Bash** is regex-routed to canned outputs (auth script → mock JWT,
   availability checks, account creation, telemetry endpoints, gcloud/bq).

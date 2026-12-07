@@ -1,46 +1,19 @@
-import type Anthropic from "@anthropic-ai/sdk";
-import type { Trace, ToolCall, ToolResult, TextBlock, TraceResult } from "./types.js";
+import type { Trace, ToolCall } from "./types.js";
+import { shortToolName } from "./mock-tools.js";
 
-export function buildTrace(
-  messages: Anthropic.MessageParam[],
-  toolCalls: ToolCall[],
-  toolResults: ToolResult[],
-  textBlocks: TextBlock[],
-  numTurns: number,
-  totalApiCalls: number,
-): Trace {
-  return {
-    messages,
-    toolCalls,
-    toolResults,
-    textBlocks,
-    result: {
-      success: true,
-      numTurns,
-      totalApiCalls,
-    },
-  };
-}
-
+/** Matches full (`mcp__confidence_flags__createFlag`) or short (`createFlag`) names. */
 export function getToolCallsByName(trace: Trace, name: string): ToolCall[] {
-  return trace.toolCalls.filter((tc) => tc.name === name);
+  const short = shortToolName(name);
+  return trace.toolCalls.filter((tc) => shortToolName(tc.name) === short);
 }
 
+/** The assistant's prose, without tool calls. */
+export function getProse(trace: Trace): string {
+  return trace.textBlocks.map((tb) => tb.text).join("\n\n");
+}
+
+/** Everything the user sees: prose plus AskUserQuestion questions and option labels. */
 export function getAllText(trace: Trace): string {
-  // AskUserQuestion inputs are shown to the user (questions + option labels),
-  // so text assertions — including leak checks — must cover them too.
-  const askText = trace.toolCalls
-    .filter((tc) => tc.name === "AskUserQuestion")
-    .map((tc) => JSON.stringify(tc.input));
+  const askText = getToolCallsByName(trace, "AskUserQuestion").map((tc) => JSON.stringify(tc.input));
   return [...trace.textBlocks.map((tb) => tb.text), ...askText].join("\n");
-}
-
-export function getFinalText(trace: Trace): string {
-  let lastToolPos = -1;
-  for (const tc of trace.toolCalls) lastToolPos = Math.max(lastToolPos, tc.position);
-  for (const tr of trace.toolResults) lastToolPos = Math.max(lastToolPos, tr.position);
-  return trace.textBlocks
-    .filter((tb) => tb.position > lastToolPos)
-    .map((tb) => tb.text)
-    .join("\n");
 }

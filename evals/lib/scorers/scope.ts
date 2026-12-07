@@ -1,4 +1,4 @@
-import type { TaskOutput } from "../types.js";
+import type { ScorerArgs } from "../types.js";
 import { extractScope, extractShape } from "../classification-footer.js";
 
 function findInText(text: string, candidates: string[]): string | null {
@@ -9,26 +9,18 @@ function findInText(text: string, candidates: string[]): string | null {
   return null;
 }
 
-export function ScopeClassification(args: { output: TaskOutput; expected: Record<string, unknown> }) {
-  const { output, expected } = args;
+export function ScopeClassification({ output, expected }: ScorerArgs) {
   const exp = (expected.scope as string)?.toLowerCase();
   if (!exp) return { name: "ScopeClassification", score: 1, metadata: { reason: "no_expected_scope" } };
 
-  const text = output?.raw_text || "";
+  const text = output.raw_text;
 
-  // 1. Explicit verdict line requested by the harness footer (deterministic)
   const verdict = extractScope(text);
   if (verdict) {
     return { name: "ScopeClassification", score: verdict === exp ? 1 : 0, metadata: { expected: exp, actual: verdict, source: "verdict_line" } };
   }
 
-  // 2. Structured JSON output, if the model produced one
-  if (output?.parsed?.scope) {
-    const actual = output.parsed.scope.toLowerCase();
-    return { name: "ScopeClassification", score: actual === exp ? 1 : 0, metadata: { expected: exp, actual, source: "json" } };
-  }
-
-  // 3. Last resort: keyword signals in prose
+  // No verdict line: fall back to keyword signals in prose.
   if (!text) return { name: "ScopeClassification", score: 0, metadata: { reason: "no_output" } };
 
   const scopeSignals: Record<string, string[]> = {
@@ -42,8 +34,7 @@ export function ScopeClassification(args: { output: TaskOutput; expected: Record
   return { name: "ScopeClassification", score: found ? 1 : 0, metadata: { expected: exp, found_signal: found, source: "text_fallback" } };
 }
 
-export function FlagShape(args: { output: TaskOutput; expected: Record<string, unknown> }) {
-  const { output, expected } = args;
+export function FlagShape({ output, expected }: ScorerArgs) {
   const exp = (expected.flag_shape as string)?.toLowerCase();
   if (!exp) return { name: "FlagShape", score: 1, metadata: { reason: "no_expected_shape" } };
 
@@ -54,21 +45,14 @@ export function FlagShape(args: { output: TaskOutput; expected: Record<string, u
     return { name: "FlagShape", score: 1, metadata: { reason: "not_applicable_non_migrate" } };
   }
 
-  const text = output?.raw_text || "";
+  const text = output.raw_text;
 
-  // 1. Explicit verdict line (deterministic)
   const verdict = extractShape(text);
   if (verdict) {
     return { name: "FlagShape", score: verdict === exp ? 1 : 0, metadata: { expected: exp, actual: verdict, source: "verdict_line" } };
   }
 
-  // 2. Structured JSON output
-  if (output?.parsed?.flag_shape) {
-    const actual = output.parsed.flag_shape.toLowerCase();
-    return { name: "FlagShape", score: actual === exp ? 1 : 0, metadata: { expected: exp, actual, source: "json" } };
-  }
-
-  // 3. Keyword fallback
+  // No verdict line: fall back to keyword signals in prose.
   if (!text) return { name: "FlagShape", score: 0, metadata: { reason: "no_output" } };
 
   const shapeSignals: Record<string, string[]> = {

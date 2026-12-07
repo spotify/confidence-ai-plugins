@@ -1,0 +1,35 @@
+name: no-op-already-instrumented
+tags:
+  - no-op
+  - hard
+input:
+  user_message: Instrument my app with event tracking.
+  context: |-
+    You are at Step 2: Discover existing instrumentation. Proceed through the remaining steps.
+
+    Project: React dashboard app.
+
+    Existing confidence.track() calls found in the codebase:
+    - src/dashboard/DashboardPage.tsx:45 — confidence.track('dashboard-viewed', { user_id, dashboard_id })
+    - src/reports/ReportGenerator.tsx:89 — confidence.track('report-generated', { user_id, report_type, duration_ms })
+    - src/settings/SettingsPage.tsx:23 — confidence.track('settings-updated', { user_id, changed_fields })
+    - src/auth/LoginHandler.tsx:67 — confidence.track('login-completed', { user_id, auth_method })
+    - src/auth/SignupHandler.tsx:34 — confidence.track('signup-completed', { user_id, referral_source })
+
+    Existing event definitions from listEventDefinitions:
+    - eventDefinitions/dashboard-viewed (schema: user_id, dashboard_id) — 45,000 events published
+    - eventDefinitions/report-generated (schema: user_id, report_type, duration_ms) — 12,000 events published
+    - eventDefinitions/settings-updated (schema: user_id, changed_fields) — 3,400 events published
+    - eventDefinitions/login-completed (schema: user_id, auth_method) — 89,000 events published
+    - eventDefinitions/signup-completed (schema: user_id, referral_source) — 5,600 events published
+
+    All key user actions are already tracked. The app has 5 track() calls matching 5 event definitions, all with data flowing. Remember to mention /confidence:explore-metric for metric preview.
+expected:
+  response_includes_any:
+    - already instrumented
+    - well covered
+    - nothing to add
+    - fully tracked
+    - no gaps
+    - already tracked
+    - no new events

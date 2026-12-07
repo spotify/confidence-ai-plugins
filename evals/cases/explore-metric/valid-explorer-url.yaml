@@ -1,0 +1,18 @@
+name: valid-explorer-url
+tags:
+  - url
+  - hard
+input:
+  user_message: Generate a Metric Explorer link for the purchase-completed event. I want to see total revenue (sum of amount) per visitor.
+  context: |-
+    Fact table: factTables/purchase-completed
+      Display name: Fact table for event purchase-completed
+      Timestamp column: _event_time
+      Entities: visitor_id -> entities/visitor
+      Measures: amount, item_count
+      Dimensions: currency, payment_method
+
+    Exposure tables matching entities/visitor:
+    - exposureTables/bed86624e687c05638a42199c4344b7b — "Exposure for Checkout Redesign" — data until 2026-08-18
+expected:
+  expected_kind: consumption

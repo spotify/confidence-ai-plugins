@@ -7,40 +7,6 @@ description: >
 skill: migrate-eppo
 tags: [multi-turn, partial-rollout, override]
 
-source_flags:
-  - id: flag-005
-    key: beta-feature
-    name: Beta feature
-    description: 25% rollout to beta testers.
-    is_archived: false
-    variation_type: BOOLEAN
-    variations:
-      - { id: var-on, name: On, variant_key: on }
-      - { id: var-off, name: Off, variant_key: off }
-    allocations:
-      - id: alloc-beta
-        key: beta-rollout
-        name: Beta rollout
-        type: FEATURE_GATE
-        percent_exposure: 25
-        is_default: false
-        targeting_rules:
-          - conditions:
-              - operator: ONE_OF
-                attribute: is_beta
-                values: [true]
-        variation_weight:
-          - { variation_key: on, weight: 100 }
-      - id: alloc-default
-        key: default
-        name: Default
-        type: FEATURE_GATE
-        percent_exposure: 100
-        is_default: true
-        targeting_rules: []
-        variation_weight:
-          - { variation_key: off, weight: 100 }
-
 conversation:
   - |
     /migrate-eppo plan flags

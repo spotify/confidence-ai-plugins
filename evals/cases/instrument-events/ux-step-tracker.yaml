@@ -1,0 +1,15 @@
+name: ux-step-tracker
+tags:
+  - ux
+  - interactive
+input:
+  user_message: Instrument my app with event tracking. Start the analysis.
+  context: |-
+    Project: React app with @spotify-confidence/sdk installed.
+    README: "TaskFlow is a project management tool for teams. Users create projects, assign tasks, track progress, and collaborate."
+    Key files: src/tasks/TaskBoard.tsx, src/projects/ProjectPage.tsx, src/teams/TeamSettings.tsx
+    Existing tracking: none.
+    Available entities: entities/user (User).
+
+    Start from Step 1 and show the step tracker. Remember to mention /confidence:explore-metric.
+expected: {}
