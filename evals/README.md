@@ -179,8 +179,7 @@ npm run eval:multi-turn:onboard         # multi-turn → Braintrust (onboard-mul
 
 PR runs are **disabled** (each full run costs real tokens). The workflow
 (`.github/workflows/eval.yml`) runs on push to `main` (paths-filtered) and
-via manual dispatch, using the `ANTHROPIC_API_KEY`/`HENDRIX_API_KEY` and
-`BRAINTRUST_API_KEY` repo secrets. Note: GitHub-hosted runners cannot reach
+via manual dispatch, using the `ANTHROPIC_API_KEY` and `BRAINTRUST_API_KEY` repo secrets. Note: GitHub-hosted runners cannot reach
 Hendrix (internal-only), so CI needs a funded Anthropic key.
 
 Quality gate: every scorer on every skill must be ≥ 90%.
