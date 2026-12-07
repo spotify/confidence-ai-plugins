@@ -21,15 +21,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-          cache: 'npm'
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: |
-          npm ci
-          test -d node_modules/@anthropic-ai/sdk || { echo "::error::Dependencies not installed"; exit 1; }
+        run: pnpm install --frozen-lockfile
 
       - name: Run evals
         id: eval
@@ -44,27 +44,8 @@ jobs:
           echo "$OUTPUT"
           echo "$OUTPUT" > eval-output.txt
 
-          # Baseline diffs are informational only — LLM judge scores wobble a
-          # few points run-to-run; the hard gate below catches real drops.
-          REGRESSIONS=$(echo "$OUTPUT" | grep "regressions)" | grep -v "0 regressions" || true)
-          if [ -n "$REGRESSIONS" ]; then
-            echo "::warning::Scores moved vs previous experiment (informational):"
-            echo "$REGRESSIONS"
-          fi
-
-          # Hard gate: EVERY scorer, on EVERY skill, must be >= 90%
-          FAIL=0
-          while IFS= read -r line; do
-            val=$(echo "$line" | grep -oP '^[\d.]+')
-            scorer=$(echo "$line" | grep -oP "'\w+'" | tr -d "'")
-            THRESHOLD=90
-            [ "$scorer" = "Tone" ] && THRESHOLD=85  # LLM-judged, higher run-to-run wobble
-            if [ -n "$val" ] && awk -v v="$val" -v t="$THRESHOLD" 'BEGIN{exit !(v<t)}'; then
-              echo "::error::$scorer is below ${THRESHOLD}% (got ${val}%)"
-              FAIL=1
-            fi
-          done < <(echo "$OUTPUT" | grep -P "^[\d.]+%.*'\w+'\s+score")
-          exit $FAIL
+          # Every scorer on every skill must clear its threshold (Tone 85%, others 90%).
+          python3 evals/scripts/summarize.py --gate eval-output.txt
 
       - name: Build summary table
         if: always() && steps.eval.outcome != 'skipped'

@@ -1,8 +1,7 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { EVAL_MODEL } from "../model.js";
+import { EVAL_MODEL, createClient } from "../model.js";
 import type { ScorerArgs, Score } from "../types.js";
 
-const judge = new Anthropic();
+const judge = createClient();
 
 export async function llmScore(
   name: string,
