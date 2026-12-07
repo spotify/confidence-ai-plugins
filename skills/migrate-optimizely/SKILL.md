@@ -5,7 +5,7 @@ description: Migrate Optimizely to Confidence — users/groups/roles/policies, F
 
 # Optimizely to Confidence Migration
 
-**User-facing docs (this repo):** [README — Optimizely → Confidence](../../README.md#optimizely--confidence)
+**User-facing docs (this repo):** [Optimizely migration guide](./README.md)
 and [CHANGELOG Unreleased](../../CHANGELOG.md). That is how operators
 discover Phase 0 access (plan / adjust users·groups·roles·policies·clients /
 execute), Phase 1 flags (plan / adjust / execute), and Phase 2 code
