@@ -9,12 +9,10 @@ tags: [multi-turn, setup-wizard, no-redundant-questions]
 conversation:
   - "Onboard me to Confidence — I want to create a new account."
   - >
-    Workspace name acme, display name Acme Inc, region EU, Google login,
+    Display name Acme Inc, region EU, Google login,
     the suggested admin email is fine, no domain restrictions.
 
 ask_answers:
-  - match: "workspace"
-    answer: "acme"
   - match: "region|stored"
     answer: "EU (Europe)"
   - match: "authentication|google|password"

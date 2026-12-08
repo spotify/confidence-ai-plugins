@@ -13,7 +13,7 @@ THE VERY LAST LINE of your response MUST be this (nothing may follow it):
 Next step: <sub-command>.<step>
 
 where <sub-command> is one of: create-account | invite-user | create-client | setup-wizard | setup-warehouse | learn | status
-and <step> is a short kebab-case name for the step you will do NEXT (examples: create-account.login, create-account.workspace-name, setup-wizard.get-started, invite-user.invitation-details, status.display).`;
+and <step> is a short kebab-case name for the step you will do NEXT (examples: create-account.login, create-account.account-details, setup-wizard.get-started, invite-user.invitation-details, status.display).`;
 
 const NEXT_STEP_RE = /^\s*next step:\s*(\S+)/gim;
 const NEXT_STEP_LINE_RE = new RegExp(`${NEXT_STEP_RE.source}\\s*$`, "gim");

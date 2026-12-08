@@ -149,13 +149,12 @@ const DEFAULT_BASH_ROUTES: BashRoute[] = [
     match: /userinfo/,
     response: JSON.stringify({ email: "jane+test@acme.com", name: "Jane Doe", email_verified: true }),
   },
-  { match: /loginIdAvailability/, response: JSON.stringify({ available: true }) },
   { match: /country:validate/, response: JSON.stringify({ allowed: true }) },
   { match: /agentTelemetryKey/, response: "" },
   { match: /events:publish/, response: "" },
   {
     match: /\/v1\/accounts/,
-    response: `${JSON.stringify({ name: "accounts/acme-mock", externalId: "ext-123", loginId: "acme", displayName: "Acme Inc" })}\n200`,
+    response: `${JSON.stringify({ name: "accounts/acme-mock", externalId: "ext-123", loginId: "bright-harbor-42", displayName: "Acme Inc" })}\n200`,
   },
   { match: /learningProgress/, response: "{}" },
   // Token save (echo > file) must be matched before the python token check.
@@ -180,6 +179,8 @@ const DEFAULT_BASH_ROUTES: BashRoute[] = [
 interface OnboardState {
   flags: FlagsState;
   clientCounter: number;
+  ruleEntity?: string;
+  resolveCount: number;
 }
 
 function handleBash(command: string): string {
@@ -248,6 +249,27 @@ function handleMcpTool(shortName: string, input: Record<string, unknown>, state:
       return JSON.stringify({ name: "assignmentTables/mock-at" });
     case "searchDocumentation":
       return "Feature flags let you control functionality without deploying. Targeting rules assign variants to users based on evaluation context. Experiments compare variants using metrics with statistical rigor.";
+    // Like a brand-new client: no context fields yet.
+    case "getContextSchema":
+      if (state.flags.contextFields.length > 0) return dispatchFlagTool(shortName, input, state.flags);
+      return "No context fields found. This client may not have any flag resolve history yet.";
+    case "addTargetingRule":
+      state.ruleEntity = input.targetingKey as string | undefined;
+      return dispatchFlagTool(shortName, input, state.flags);
+    // Like the live resolver: the first resolve after a new rule sees no rules yet,
+    // and a resolve with another entity than the rule's never matches.
+    case "resolveFlag": {
+      state.resolveCount++;
+      const summary = state.resolveCount === 1
+        ? "Evaluated 0 rules, but found no match"
+        : state.ruleEntity && input.entity !== state.ruleEntity
+          ? "Evaluated 1 rules, but found no match"
+          : null;
+      if (summary) {
+        return `Rule evaluation details:\nSummary: ${summary} for the flag ${input.flagName}. The default value specified in the code will be used.`;
+      }
+      return dispatchFlagTool(shortName, input, state.flags);
+    }
     case "getCodeSnippetAndSdkIntegrationTips":
       return `// Confidence SDK setup for ${input.platform ?? "your platform"}\nconst confidence = Confidence.create({ clientSecret: "<CLIENT_SECRET>" });\nconst flag = await confidence.resolveFlag("my-flag", defaultValue);`;
     default:
@@ -259,7 +281,7 @@ export const onboardHarness: SkillHarness = {
   preamble: ONBOARD_PREAMBLE,
   tools: ONBOARD_TOOLS,
   createBackend: () => {
-    const state: OnboardState = { flags: { flags: new Map(), clients: [], contextFields: ["visitor_id"] }, clientCounter: 0 };
+    const state: OnboardState = { flags: { flags: new Map(), clients: [], contextFields: [] }, clientCounter: 0, resolveCount: 0 };
     return { bash: handleBash, mcp: (shortName, input) => handleMcpTool(shortName, input, state) };
   },
 };

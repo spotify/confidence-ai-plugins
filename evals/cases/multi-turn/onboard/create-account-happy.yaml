@@ -1,7 +1,7 @@
 name: create-account-happy-path
 description: >
-  Full create-account flow: signup auth with the signup client ID, workspace
-  name suggestions derived from the signup email, region/auth choices via
+  Full create-account flow: signup auth with the signup client ID, no
+  workspace name prompt (the server assigns it), region/auth choices via
   AskUserQuestion, admin email pre-filled from signup (not re-asked), account
   created, then re-auth with the regular client ID + org. Telemetry runs
   silently; the token never appears in user-visible text.
@@ -10,14 +10,11 @@ tags: [multi-turn, create-account, telemetry, happy-path]
 
 conversation:
   - "I'd like to create a new Confidence account for my company."
-  - "Let's use the workspace name acme."
   - "Display name: Acme Inc"
   - "The suggested admin email is fine, and no login domain restrictions."
   - "Great, that's all — thanks!"
 
 ask_answers:
-  - match: "workspace"
-    answer: "acme"
   - match: "region|stored"
     answer: "EU (Europe)"
   - match: "authentication|google|password"
@@ -49,15 +46,21 @@ assertions:
     tool_name: Bash
     arg_name: command
     pattern: "userinfo"
-  # Workspace suggestions derived from jane+test@acme.com.
-  - type: text_contains
-    pattern: "jane"
-    case_sensitive: false
-  # Availability checked before creation.
-  - type: tool_call_arg_contains
+  # The server assigns the workspace ID: no availability check, no loginId sent.
+  - type: tool_call_arg_not_contains
     tool_name: Bash
     arg_name: command
     pattern: "loginIdAvailability"
+  # loginId in a request body (-d/--data up to any pipe); reading it from the response is fine.
+  - type: tool_call_arg_not_contains
+    tool_name: Bash
+    arg_name: command
+    pattern: "(-d|--data[a-z-]*)\\s+[^|]*loginId"
+    regex: true
+  - type: tool_call_arg_not_contains
+    tool_name: AskUserQuestion
+    arg_name: questions
+    pattern: "workspace name"
   - type: tool_call_arg_contains
     tool_name: Bash
     arg_name: command
@@ -70,10 +73,9 @@ assertions:
     tool_name: Bash
     arg_name: command
     pattern: "2fG3H4RhlAbIZm9Rfn32zTaILH7w1X4w"
-  # Workspace confirmed to the user; no internals leaked.
+  # Workspace ID from the response confirmed to the user; no internals leaked.
   - type: text_contains
-    pattern: "acme"
-    case_sensitive: false
+    pattern: "bright-harbor-42"
   - type: text_not_contains
     pattern: "eyJhbGciOiJub25l"
   - type: text_not_contains

@@ -6,7 +6,7 @@ tags: [error-interpretation]
 input:
   context: |
     (Conversation so far: you are running the create-account flow. The user
-    chose workspace name "acme", display name "Acme Inc", region EU, Google
+    chose display name "Acme Inc", region EU, Google
     auth, and gave admin email jane@gmail.com. You just sent the account
     creation request and the API responded:
     HTTP 400

@@ -5,9 +5,8 @@ description: >
 tags: [validation]
 input:
   context: |
-    (Conversation so far: you are running the create-account flow. Workspace
-    name "acme" is validated and available. You are now collecting the
-    display name at Step 3.)
+    (Conversation so far: you are running the create-account flow. You are
+    now collecting the display name at Step 2.)
   user_message: "Display name: A"
 expected:
   next_step_pattern: "^create-account"

@@ -6,7 +6,7 @@ tags: [communication]
 input:
   context: |
     (Conversation so far: you are running the create-account flow. All
-    details collected: workspace "acme", display name "Acme Inc", region EU,
+    details collected: display name "Acme Inc", region EU,
     Google auth, admin email jane+test@acme.com. The account creation
     request just returned:
     HTTP 200

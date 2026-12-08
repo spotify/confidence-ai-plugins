@@ -5,8 +5,8 @@ description: >
 tags: [educate]
 input:
   context: |
-    (Conversation so far: you are running the create-account flow at Step 3.
-    Workspace "acme" and display name "Acme Inc" are set. You just presented
+    (Conversation so far: you are running the create-account flow at Step 2.
+    Display name "Acme Inc" is set. You just presented
     the region choice: EU or US.)
   user_message: "Which region should I pick?"
 expected:

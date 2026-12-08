@@ -259,11 +259,10 @@ Display at START and after EACH step completes (updating status):
 ```
 ───── Create Account ──────────────────────────────────────
   [1] Log in             ○ pending
-  [2] Workspace name     ○ pending
-  [3] Account details    ○ pending
-  [4] Create account     ○ pending
-  [5] Connect tools      ○ pending
-  [6] Done               ○ pending
+  [2] Account details    ○ pending
+  [3] Create account     ○ pending
+  [4] Connect tools      ○ pending
+  [5] Done               ○ pending
 ────────────────────────────────────────────────────────────
 ```
 
@@ -286,33 +285,9 @@ curl -s "https://konfidens.eu.auth0.com/userinfo" -H "Authorization: Bearer $(ca
 ```
 Response: `{ "email": "user@company.com", "name": "...", ... }`
 
-Store the `email` value as `SIGNUP_EMAIL`. This is used to:
-- Derive workspace name suggestions in Step 2
-- Pre-fill the admin email in Step 3
+Store the `email` value as `SIGNUP_EMAIL`. It pre-fills the admin email in Step 2.
 
-### Step 2: Workspace name
-
-EDUCATE then ASK:
-
-> Your workspace name is the unique identifier for your Confidence account.
-> It appears in URLs and is used to log in.
->
-> **Rules:** 3-21 characters, lowercase letters, digits, and hyphens. Must start with a letter and end with a letter or digit.
-
-**Suggest names derived from `SIGNUP_EMAIL`.** Extract the local part (before `@`), strip `+` suffixes, and generate 2-3 suggestions. For example, if `SIGNUP_EMAIL` is `jane+test@acme.com`, suggest `jane`, `jane-acme`, `acme-jane`.
-
-Wait for user input. Then:
-
-1. **Validate locally** against regex `^[a-z][a-z0-9-]{1,19}[a-z0-9]$`
-2. **Check availability:**
-```bash
-curl -s "https://onboarding.confidence.dev/v1/loginIdAvailability:check?login_id=${LOGIN_ID}"
-```
-Response: `{ "available": true/false }`
-
-If taken, inform the user and suggest alternatives (append numbers, abbreviations). Re-ask.
-
-### Step 3: Account details
+### Step 2: Account details
 
 Collect interactively, one field at a time:
 
@@ -335,9 +310,11 @@ Collect interactively, one field at a time:
 
 5. **Allowed login email domains** — optional. Ask if they want to restrict login to a specific email domain (e.g., `@company.com`).
 
-### Step 4: Create account
+### Step 3: Create account
 
-Build and send the request. Use `--max-time 120` to allow for slow gRPC provisioning:
+Build and send the request. Use `--max-time 120` to allow for slow gRPC provisioning.
+
+Do NOT send or ask for a `loginId`. The server generates the workspace ID (the login ID) and ignores any value sent. Use the `loginId` from the response.
 
 ```bash
 curl -s -w "\n%{http_code}" --max-time 120 -X POST "https://onboarding.confidence.dev/v1/accounts" \
@@ -346,7 +323,6 @@ curl -s -w "\n%{http_code}" --max-time 120 -X POST "https://onboarding.confidenc
   -d '{
     "account": {
       "displayName": "<DISPLAY_NAME>",
-      "loginId": "<LOGIN_ID>",
       "region": "<REGION_EU|REGION_US>",
       "authConnections": [<AUTH_CONNECTIONS>],
       "adminEmail": "<ADMIN_EMAIL>",
@@ -362,7 +338,7 @@ curl -s -w "\n%{http_code}" --max-time 120 -X POST "https://onboarding.confidenc
 
 **Success response (HTTP 200):**
 ```json
-{ "name": "accounts/...", "externalId": "...", "loginId": "my-workspace", "displayName": "My Workspace" }
+{ "name": "accounts/...", "externalId": "...", "loginId": "bright-harbor", "displayName": "My Workspace" }
 ```
 
 Tell the user:
@@ -381,7 +357,7 @@ Tell the user:
 | 400 + code 9 | Account under review | see "Under review handling" below — **do NOT assume email verification** |
 | 400 | Other validation error | Parse `.message`, show in plain English, re-collect the invalid field |
 | 401 | Token expired/invalid | "Session expired. Let me log you in again." → re-run Step 1 |
-| 409 | Name already taken | "That workspace name was just taken. Let's pick another." → re-run Step 2 |
+| 409 | The server could not assign a free workspace ID | Retry the same request once, without asking the user anything. If it fails again, tell the user: "Something went wrong on our end. Let me try again in a moment." |
 | 504 / timeout | gRPC deadline exceeded | Retry up to 3 times with 3-second delays. If it still fails, tell the user: "The server is taking longer than usual. Let me try once more." |
 | 500+ | Server error | "Something went wrong on our end. Let me try again in a moment." |
 
@@ -417,13 +393,13 @@ For cases #2 and #3, do NOT auto-retry — the issue won't resolve by retrying. 
 
 If all 4 retry attempts still return "under review", tell the user: "Verification hasn't propagated yet. Please wait a moment and let me know when you'd like to try again."
 
-### Step 5: Get account-scoped token
+### Step 4: Get account-scoped token
 
 The token from Step 1 has no `org_id` (it was issued before the account existed). The signup client's refresh token **cannot** be exchanged for an org-scoped token — Auth0 rejects cross-client refresh, and the signup client doesn't support org-scoping. A browser auth with the regular client is required.
 
 **Use the browser auth script** with the **regular client ID** and the new org. The browser session from Step 1 is still active, so Auth0 auto-completes — the user sees no extra login prompt:
 ```bash
-python3 <SKILL_BASE_DIR>/auth.py 2fG3H4RhlAbIZm9Rfn32zTaILH7w1X4w <loginId_from_Step_4>
+python3 <SKILL_BASE_DIR>/auth.py 2fG3H4RhlAbIZm9Rfn32zTaILH7w1X4w <loginId_from_Step_3>
 ```
 
 The auth script writes the org-scoped token directly to `$TMPDIR/confidence_token` (and refresh token to `$TMPDIR/confidence_refresh_token`). Confirm stdout shows `SUCCESS`. The token will contain `org_id`, `account_name`, and `region` claims.
@@ -431,7 +407,7 @@ The auth script writes the org-scoped token directly to `$TMPDIR/confidence_toke
 Tell the user:
 > Connecting to your new workspace... (your browser will briefly open and close automatically — no action needed)
 
-### Step 6: Done
+### Step 5: Done
 
 Show a summary and next steps:
 
@@ -608,7 +584,7 @@ Otherwise (when entered directly via `/onboard-confidence setup-wizard`), use As
 - **Sign in to an existing account** — I already have one
 
 **If "Create a new account":**
-Run the full `create-account` sub-command flow (Steps 1–6 from that section). This handles signup, workspace creation, and re-auth with an org-scoped token. Once complete, proceed to Step 2 of setup-wizard with the token and region already set.
+Run the full `create-account` sub-command flow (Steps 1–5 from that section). This handles signup, workspace creation, and re-auth with an org-scoped token. Once complete, proceed to Step 2 of setup-wizard with the token and region already set.
 
 **If "Sign in to existing account":**
 Check if a token file exists at `$TMPDIR/confidence_token` and is valid. If not, run the bundled auth script with the **regular client ID** (`2fG3H4RhlAbIZm9Rfn32zTaILH7w1X4w`). Validate the token, extract the region, and proceed to Step 2.
@@ -680,14 +656,14 @@ EDUCATE:
 
 Use AskUserQuestion to pick the default variant (list the variants created in Step 4).
 
-**Before adding the rule**, call `mcp__confidence-flags__getContextSchema` with the client name to discover the available entity fields. Use the first available entity field (e.g., `visitor_id`) as the `targetingKey`. Do NOT assume `user_id` or `targeting_key` — new accounts typically only have `visitor_id`.
+**Before adding the rule**, pick the entity field and save it as `ENTITY_FIELD`. Call `mcp__confidence-flags__getContextSchema` with the client name and use the first entity field it lists. A new client has no context fields yet ("No context fields found"); in that case use `visitor_id`. Do NOT assume `user_id` or `targeting_key`.
 
 The MCP `addTargetingRule` tool handles segment creation internally:
 ```
 mcp__confidence-flags__addTargetingRule({
   flagName: "<FLAG_NAME>",
   variantAllocations: '{"<DEFAULT_VARIANT>": 100}',
-  targetingKey: '<ENTITY_FIELD_FROM_CONTEXT_SCHEMA>'
+  targetingKey: '<ENTITY_FIELD>'
 })
 ```
 
@@ -698,12 +674,14 @@ EDUCATE:
 
 **Test all targeting cases.** If the flag has targeting rules that depend on context fields (e.g., `country`), resolve with context values that exercise EACH rule — both matching and non-matching cases. For example, if the rule is "on when country is not US", test with `country: "SE"` (should match → on) AND `country: "US"` (should not match → off/default). Show results for all cases in a summary table.
 
+Resolve with the same `ENTITY_FIELD` the rule uses in Step 5. With any other entity the rule never matches.
+
 Make parallel resolve calls for each test case:
 ```
 mcp__confidence-flags__resolveFlag({
   flagName: "<FLAG_NAME>",
   clientName: "<CLIENT_NAME>",
-  entity: "targeting_key",
+  entity: "<ENTITY_FIELD>",
   entityValue: "test-user-1",
   context: '{"<CONTEXT_FIELD>": "<MATCHING_VALUE>"}'
 })
@@ -711,7 +689,7 @@ mcp__confidence-flags__resolveFlag({
 mcp__confidence-flags__resolveFlag({
   flagName: "<FLAG_NAME>",
   clientName: "<CLIENT_NAME>",
-  entity: "targeting_key",
+  entity: "<ENTITY_FIELD>",
   entityValue: "test-user-1",
   context: '{"<CONTEXT_FIELD>": "<NON_MATCHING_VALUE>"}'
 })
@@ -724,11 +702,17 @@ Show results in a summary:
     country = US  → variant "off" (enabled: false)   ✓
 ```
 
-If resolve fails or returns no match, check that:
+A new flag and rule take up to a minute to reach the resolver. Right after Step 5, a resolve can return "Evaluated 0 rules, but found no match" or the error "No active flags found for the client". Either means the setup is still propagating, not that it is wrong. Tell the user, then wait and resolve again, up to 4 times, before treating it as a failure:
+
+1. Run `sleep 15` in its own Bash call and wait for it to finish.
+2. Only then call `resolveFlag` again. Never send the wait and the next resolve in the same message: tool calls in one message run at the same time, so the resolve would not wait.
+
+If resolve still fails or returns no match, check that:
 1. The flag is attached to the client
 2. Rules are enabled
-3. Context fields required by targeting rules are included in the resolve call
-4. A catch-all rule exists for non-matching contexts (otherwise they fall through to code default)
+3. The resolve `entity` is the same field as the rule's `targetingKey`
+4. Context fields required by targeting rules are included in the resolve call
+5. A catch-all rule exists for non-matching contexts (otherwise they fall through to code default)
 
 ### Step 7: Done
 
@@ -907,12 +891,6 @@ METRICS_API:     https://metrics.${region}.confidence.dev/v1
 
 ### Endpoints
 
-**Check login ID availability (no auth):**
-```
-GET ${ONBOARDING_API}/loginIdAvailability:check?login_id={id}
-→ { "available": bool }
-```
-
 **Check region availability (no auth):**
 ```
 GET ${ONBOARDING_API}/country:validate
@@ -925,7 +903,6 @@ POST ${ONBOARDING_API}/accounts
 Body: {
   "account": {
     "displayName": string,
-    "loginId": string,
     "region": "REGION_EU" | "REGION_US",
     "authConnections": [ {"googleAuthConnection":{}} | {"passwordAuthConnection":{}} ],
     "adminEmail": string (must be work email — free providers rejected),
@@ -1138,7 +1115,6 @@ Body: { "course": "courses/<category>", "questionUpdates": [{ "lessonIndex": int
 
 | Field | Rule | Regex |
 |-------|------|-------|
-| `loginId` | 3-21 chars, lowercase, digits, hyphens. Starts with letter, ends with letter/digit | `^[a-z][a-z0-9-]{1,19}[a-z0-9]$` |
 | `displayName` | 3-32 chars, letters, digits, Unicode letters, spaces, hyphens. Starts/ends with word char/digit/letter | `[\w\d\p{L}][\w\s\d\-\p{L}]{1,30}[\w\d\p{L}]` |
 | `region` | Exactly `REGION_EU` or `REGION_US` | — |
 | `authConnections` | At least one required | — |
