@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.2](https://github.com/spotify/confidence-ai-plugins/compare/v0.10.1...v0.10.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **onboard-confidence:** make the setup wizard test pass on a new account ([#83](https://github.com/spotify/confidence-ai-plugins/issues/83)) ([fcd3bad](https://github.com/spotify/confidence-ai-plugins/commit/fcd3bada1bfaf49b1366dec65a8d6bc032774377))
+
 ## [0.10.1](https://github.com/spotify/confidence-ai-plugins/compare/v0.10.0...v0.10.1) (2026-12-07)
 
 
