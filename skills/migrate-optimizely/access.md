@@ -1354,7 +1354,8 @@ they say so.
 After `execute access` creates a client: prefer Flags MCP
 `createClient`; if that fails, IAM REST `POST /v1/clients` (body
 `displayName` + `clientType`, or `?clientId=…` only when the API
-accepts it) then `POST /v1/clients/{id}/credentials` (secret shown
+accepts it) then `POST /v1/clients/{id}/credentials` with `displayName` and
+`sdkType` (`BACKEND` or `FRONTEND`, matching the client; required) (secret shown
 once). Do not
 print Optimizely SDK keys. Then **run `provision_accepted`** so
 accepted groups get `:addFlagClient` and see them in the picker.

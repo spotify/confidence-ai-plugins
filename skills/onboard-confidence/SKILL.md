@@ -963,7 +963,8 @@ Body (direct client object): { "display_name": string }
 **Create client credential (Bearer token, body: "client_credential"):**
 ```
 POST ${IAM_API}/${clientName}/credentials
-Body (direct credential object): { "display_name": string }
+Body (direct credential object): { "display_name": string, "sdk_type": "BACKEND" | "FRONTEND" }
+  NOTE: sdk_type is required; BACKEND for server-side SDKs, FRONTEND for browser and mobile apps
 → { "name": "clients/.../clientCredentials/...", "clientSecret": { "secret": string }, ... }
   NOTE: secret only returned once on creation
 ```
