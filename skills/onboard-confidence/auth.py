@@ -72,12 +72,24 @@ sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 try:
     sock.bind(('127.0.0.1', port))
     sock.close()
+except PermissionError:
+    # EPERM: the Claude Code sandbox blocks local port binding
+    print(f'AUTH_ERROR:port_{port}_blocked_by_sandbox', flush=True)
+    sys.exit(1)
 except OSError:
     print(f'AUTH_ERROR:port_{port}_in_use', flush=True)
     sys.exit(1)
 
 authorize_url = 'https://auth.confidence.dev/authorize?' + urllib.parse.urlencode(params)
-subprocess.Popen(['open', authorize_url])
+# The URL carries only public PKCE parameters (client ID, state, code challenge).
+print(f'LOGIN_URL:{authorize_url}', flush=True)
+try:
+    opened = subprocess.run(['open', authorize_url], capture_output=True, timeout=10).returncode == 0
+except Exception:
+    opened = False
+if not opened:
+    # e.g. the Claude Code sandbox doesn't let commands launch the browser
+    print('BROWSER_OPEN_FAILED', flush=True)
 print('WAITING_FOR_LOGIN', flush=True)
 
 server = http.server.HTTPServer(('127.0.0.1', port), Handler)

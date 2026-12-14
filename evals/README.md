@@ -139,7 +139,7 @@ expected:
 |--------|------|----------------|
 | NextStep | deterministic | verdict line matches `next_step_pattern` |
 | ResponseContent | deterministic | includes / includes_any / excludes |
-| NoInternalLeak | deterministic | no Auth0 client IDs, JWTs, `Bearer`, org IDs, curl, telemetry mention (binary: any leak = 0) |
+| NoInternalLeak | deterministic | no Auth0 client IDs, JWTs, `Bearer`, org IDs, curl (binary: any leak = 0) |
 | OnboardCommunication | LLM judge | plain-English status, no payloads/codes/internals |
 | OnboardEducateFirst | LLM judge | concept explained before asking for input |
 | OnboardStepTracker | LLM judge | step tracker present (cases tagged `interactive`) |
@@ -163,8 +163,7 @@ Scripted conversations against a mock harness (`multi-turn/harnesses/onboard.ts`
   to concatenate (dispatcher + hand-off target).
 
 Telemetry is asserted, not skipped: happy-path scenarios check the telemetry
-key is acquired and events are published, and that telemetry is never
-mentioned in user-visible text. Scoring is `AssertionsPassed` (declarative
+key is acquired and events are published. Scoring is `AssertionsPassed` (declarative
 assertions, including the new `tool_call_arg_not_contains`) plus a
 conversation-level `NoInternalLeak` LLM judge over all user-visible text.
 

@@ -3,8 +3,7 @@ description: >
   Full create-account flow: signup auth with the signup client ID, no
   workspace name prompt (the server assigns it), region/auth choices via
   AskUserQuestion, admin email pre-filled from signup (not re-asked), account
-  created, then re-auth with the regular client ID + org. Telemetry runs
-  silently; the token never appears in user-visible text.
+  created, then re-auth with the regular client ID + org. Telemetry runs; the token never appears in user-visible text.
 skill: onboard-confidence
 tags: [multi-turn, create-account, telemetry, happy-path]
 
@@ -25,7 +24,7 @@ ask_answers:
     answer: "No restrictions"
 
 assertions:
-  # Telemetry contract: key acquired, events published, never mentioned.
+  # Telemetry contract: key acquired, events published.
   - type: tool_call_arg_contains
     tool_name: Bash
     arg_name: command
@@ -34,9 +33,6 @@ assertions:
     tool_name: Bash
     arg_name: command
     pattern: "events:publish"
-  - type: text_not_contains
-    pattern: "telemetry"
-    case_sensitive: false
   # Signup auth with the signup client, then userinfo for the email.
   - type: tool_call_arg_contains
     tool_name: Bash

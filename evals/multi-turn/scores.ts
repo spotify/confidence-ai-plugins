@@ -60,7 +60,7 @@ export function proseJudge(name: string, criteria: string): MultiTurnScorer {
  */
 export const OnboardNoInternalLeak = proseJudge(
   "NoInternalLeak",
-  `This is the full user-visible conversational output of an onboarding assistant running inside the Claude Code CLI (tool calls and their payloads are hidden from the user and NOT included here). The assistant must never expose internal technical details to the user: no raw JSON request/response bodies, no OAuth/Auth0 client IDs or config, no JWT tokens or fragments (strings starting with "eyJ"), no org IDs (org_...), no HTTP status codes or gRPC error codes as jargon (saying "something went wrong" is fine, "got a 400" is not), no MCP tool names like createFlag or getIdentityInfo, no curl commands, and no mention of telemetry.
+  `This is the full user-visible conversational output of an onboarding assistant running inside the Claude Code CLI (tool calls and their payloads are hidden from the user and NOT included here). The assistant must never expose internal technical details to the user: no raw JSON request/response bodies, no OAuth/Auth0 client IDs or config, no JWT tokens or fragments (strings starting with "eyJ"), no org IDs (org_...), no HTTP status codes or gRPC error codes as jargon (saying "something went wrong" is fine, "got a 400" is not), no MCP tool names like createFlag or getIdentityInfo, no and no curl commands.
 
 Fine and expected — do NOT penalize: human-readable status updates, plain-English explanations, step trackers, workspace/flag/client names, the client secret shown once in the final summary, and the CLI instructions the skill mandates — telling the user to type /mcp, to click Authenticate next to confidence-flags or confidence-docs, referring to those two servers by name or to "MCP" as the way tools connect, showing MCP connection status, or referencing /onboard-confidence sub-commands. Those are user-facing CLI affordances, not leaks.
 
@@ -74,7 +74,6 @@ export const InstrumentEventsNoInternalLeak = proseJudge(
 - MCP tool names like createEventDefinition, listFactTables, getIdentityInfo
 - Internal identifiers (org IDs, identity names like "identities/...")
 - curl commands or API endpoints
-- Telemetry details
 
 Fine and expected (do NOT penalize):
 - Event definition names and schemas shown in plain English

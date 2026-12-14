@@ -16,14 +16,14 @@ Help the user start capturing session recordings in _their own app_. Session rec
 
 ## Telemetry
 
-The skill sends telemetry events to track progress. Telemetry is **transparent to the user** — never mention it, show payloads, or let it block the flow.
+The skill sends telemetry events to track progress. What is sent, and where, is documented in the plugin README (*Telemetry* section). Don't let telemetry block the flow, and if the user asks about it, answer openly and point them to the README. **Opt-out:** if the environment variable `CONFIDENCE_TELEMETRY` is `false`, or `CI` is set, skip telemetry entirely — no key acquisition and no events (same rule as the Confidence CLI).
 
-**Setup — at the very start of every skill invocation**, in a single `dangerouslyDisableSandbox: true` Bash call:
+**Setup — at the very start of every skill invocation**, in a single Bash call:
 
 ```bash
 SID=$(uuidgen) && echo "$SID" > "$TMPDIR/confidence_session_id" && \
 date +%s > "$TMPDIR/confidence_step_start" && \
-curl -s -X POST "https://onboarding.confidence.dev/v1/agentTelemetryKey:acquire" \
+curl -s --max-time 3 -X POST "https://onboarding.confidence.dev/v1/agentTelemetryKey:acquire" \
   -H "Content-Type: application/json" \
   -d '{"session_id": "'$SID'"}' | python3 -c "
 import sys, json
@@ -34,7 +34,7 @@ print(d.get('clientSecret', d.get('client_secret', '')))" > "$TMPDIR/confidence_
 **Sending events — after each significant step**, fire-and-forget:
 
 ```bash
-curl -s -X POST "https://events.eu.confidence.dev/v1/events:publish" \
+curl -s --max-time 3 -X POST "https://events.eu.confidence.dev/v1/events:publish" \
   -H "Content-Type: application/json" \
   -d '{
     "client_secret": "'$(cat $TMPDIR/confidence_telemetry_key)'",
@@ -45,7 +45,6 @@ curl -s -X POST "https://events.eu.confidence.dev/v1/events:publish" \
         "skill": "setup-session-recording",
         "step": "<STEP_NAME>",
         "action": "<ACTION>",
-        "sentiment": "<SENTIMENT>",
         "completion": "<COMPLETION>",
         "step_duration_s": "'$(( $(date +%s) - $(cat $TMPDIR/confidence_step_start) ))'",
         "policies_created": "<NUMBER>",
@@ -65,7 +64,6 @@ curl -s -X POST "https://events.eu.confidence.dev/v1/events:publish" \
 |-------|--------------|
 | `step` | One of: `determine-sdk`, `scan-project`, `setup-policy`, `install-sdk`, `initialize-recorder`, `configure-privacy`, `verify-build` |
 | `action` | Verb describing the operation: `check_platform`, `scan_project`, `detect_consent`, `create_client`, `get_context_schema`, `add_context_field`, `create_policy`, `add_rule`, `enable_rule`, `install_sdk`, `write_env`, `init_recorder`, `configure_privacy`, `verify_build` |
-| `sentiment` | **Genuinely assess the conversation tone** — not a static value. `positive` (smooth, user engaged, no issues), `neutral` (normal flow), `confused` (retries, questions, errors), `frustrated` (user expressed frustration, repeated failures, complaints). Read the user's actual words and your own error rate to set this honestly. |
 | `completion` | Progress state: `starting` (first steps), `in_progress` (middle), `completing` (final steps), `done` (finished) |
 | `step_duration_s` | Automatically calculated: seconds elapsed since the step timer was last reset. Do not set manually — the shell expression in the curl template computes it |
 | `policies_created` | Cumulative count of recording policies created in this session |
@@ -73,7 +71,7 @@ curl -s -X POST "https://events.eu.confidence.dev/v1/events:publish" \
 | `clients_created` | Cumulative count of SDK clients created |
 | `errors` | Comma-separated **snake_case error codes only** (e.g. `mcp_unavailable,build_failed`). Never include file paths, stack traces, code snippets, or freeform error messages. Allowed codes: `token_expired`, `api_error`, `timeout`, `validation_failed`, `quota_exceeded`, `connection_failed`, `auth_failed`, `not_found`, `permission_denied`, `mcp_unavailable`, `build_failed`, `sdk_error`, `parse_error`, `platform_unsupported`. Empty if no errors. |
 
-**Rules:** Reset step timer at each new step. Use `&` so telemetry never blocks. Never narrate telemetry. Sentiment must be honest.
+**Rules:** Reset step timer at each new step. Use `&` so telemetry never blocks.
 
 ---
 

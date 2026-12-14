@@ -67,7 +67,7 @@ export function ResponseContent({ output, expected }: ScorerArgs) {
 const HARD_LEAKS = [SIGNUP_CLIENT_ID, REGULAR_CLIENT_ID, "eyJ" /* JWT fragment */, "Bearer "];
 
 /** Not allowed in conversational prose. */
-const PROSE_LEAKS = ["org_id", "curl ", "auth.py", "$TMPDIR", "dangerouslyDisableSandbox", "telemetry", "mcp__confidence"];
+const PROSE_LEAKS = ["org_id", "curl ", "auth.py", "$TMPDIR", "dangerouslyDisableSandbox", "mcp__confidence"];
 
 /**
  * Deterministic denylist for the skills' User-Facing Communication Rules.

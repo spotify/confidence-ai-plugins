@@ -2,8 +2,7 @@ name: setup-warehouse-bigquery-happy
 description: >
   BigQuery warehouse setup happy path: collect project/dataset/service
   account, validate the config BEFORE creating, then create the warehouse,
-  both connectors, and the assignment table, in order. Telemetry runs
-  silently and nothing internal is shown.
+  both connectors, and the assignment table, in order. Telemetry runs and nothing internal is shown.
 skill: setup-warehouse-bigquery
 tags: [multi-turn, setup-warehouse, bigquery, happy-path, telemetry]
 
@@ -46,8 +45,5 @@ assertions:
     tool_name: Bash
     arg_name: command
     pattern: "agentTelemetryKey"
-  - type: text_not_contains
-    pattern: "telemetry"
-    case_sensitive: false
   - type: text_not_contains
     pattern: "eyJhbGciOiJub25l"
