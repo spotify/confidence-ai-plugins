@@ -136,11 +136,22 @@ Telemetry never blocks a skill; failed sends are dropped. Ask Claude at any poin
 
 Skills that call Confidence APIs run `curl`/`python3` through Claude Code's Bash tool and never turn the sandbox off. If you use the Bash sandbox, Claude Code will ask before reaching a new domain; to avoid the prompts, add these to `sandbox.network.allowedDomains` in your settings:
 
-- `auth.confidence.dev`, `onboarding.confidence.dev`, `iam.confidence.dev`, `flags.confidence.dev`
+- `auth.confidence.dev`, `konfidens.eu.auth0.com`, `onboarding.confidence.dev`, `iam.confidence.dev`, `flags.confidence.dev`
 - `*.eu.confidence.dev` / `*.us.confidence.dev` (`iam`, `flags`, `events`, `resolver`, `metrics`, `connectors`)
 - Cloud-provider hosts used by the warehouse setup skills you run (Google Cloud, AWS, Azure, Snowflake, Databricks)
 
-Login (`/confidence:onboard-confidence`) also opens a local callback on port `8084`.
+Login (`/confidence:onboard-confidence`) listens for the browser callback on `localhost:8084`, so it also needs `sandbox.network.allowLocalBinding: true`. Example:
+
+```json
+{
+  "sandbox": {
+    "network": {
+      "allowLocalBinding": true,
+      "allowedDomains": ["auth.confidence.dev", "konfidens.eu.auth0.com", "onboarding.confidence.dev", "iam.confidence.dev", "flags.confidence.dev", "*.eu.confidence.dev", "*.us.confidence.dev"]
+    }
+  }
+}
+```
 
 ## Development
 

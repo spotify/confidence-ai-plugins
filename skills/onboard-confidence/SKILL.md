@@ -54,8 +54,12 @@ python3 <SKILL_BASE_DIR>/auth.py <CLIENT_ID> [ORGANIZATION]
 
 Replace `<SKILL_BASE_DIR>` with the actual path from the skill header (e.g., `/Users/.../confidence-ai-plugins/.claude/skills/onboard-confidence`).
 
+Run it with `run_in_background: true` so you can read its output while it waits for the login, then wait for it to finish.
+
 **Outputs on stdout** (parse line by line):
-- `WAITING_FOR_LOGIN` — browser opened, waiting for callback
+- `LOGIN_URL:<url>` — the login link
+- `BROWSER_OPEN_FAILED` — the browser couldn't be opened (for example the sandbox blocks launching apps). As soon as you see this, show the user the `LOGIN_URL` link and ask them to open it to sign in
+- `WAITING_FOR_LOGIN` — waiting for the browser callback
 - `SUCCESS` — tokens written directly to `$TMPDIR/confidence_token` (and `$TMPDIR/confidence_refresh_token` if granted). No token values appear on stdout.
 - `AUTH_ERROR:<msg>` — Auth0 returned an error
 - `TOKEN_ERROR:<msg>` — token exchange failed
@@ -141,7 +145,7 @@ Fields NOT in the body (like `flag_id`, `parent`) become **query parameters**.
 - **Prefer MCP over REST** for flag/client operations — one MCP tool call replaces 3-5 chained curls
 - **Chain independent curls** with `&&` or `;` in a single Bash call when the results don't depend on each other
 - **Token is in a file** — no need to export; just use `$(cat $TMPDIR/confidence_token)` in curl headers
-- **Auth run**: The auth script checks port 8084 availability itself — if the port is in use it returns `AUTH_ERROR:port_8084_in_use`. Tell the user to free the port and retry.
+- **Auth run**: The auth script checks port 8084 availability itself — if the port is in use it returns `AUTH_ERROR:port_8084_in_use`. Tell the user to free the port and retry. If it returns `AUTH_ERROR:port_8084_blocked_by_sandbox`, the Bash sandbox doesn't allow local port binding: tell the user that login needs `sandbox.network.allowLocalBinding: true` in their Claude Code settings (see the plugin README's *Network access* section), and never retry with the sandbox disabled. If it returns `AUTH_ERROR:port_8084_blocked_by_sandbox`, the Bash sandbox doesn't allow local port binding: tell the user that login needs `sandbox.network.allowLocalBinding: true` in their Claude Code settings (see the plugin README's *Network access* section), and never retry with the sandbox disabled.
 - **Never use Write/Read tools** for temporary files — use Bash heredocs or bundled scripts
 
 ### Common notes
