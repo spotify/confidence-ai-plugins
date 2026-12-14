@@ -130,7 +130,7 @@ Most skills send anonymous usage events so we can see where setup and migrations
 | `errors` | Fixed snake_case error codes only (e.g. `token_expired`, `not_found`); never messages, paths or code |
 | `event_time`, `send_time` | Timestamps |
 
-Telemetry never blocks a skill; failed sends are dropped. Ask Claude at any point what it is sending and it will tell you. To opt out, block `onboarding.confidence.dev` and `events.*.confidence.dev` in your network or sandbox settings.
+Telemetry never blocks a skill; failed sends are dropped. Ask Claude at any point what it is sending and it will tell you. Telemetry is off when `CONFIDENCE_TELEMETRY=false` is set or when running in CI (`CI` is set) — the same switch the [Confidence CLI](https://github.com/spotify/confidence-cli) uses. To opt out, add `export CONFIDENCE_TELEMETRY=false` to your shell profile, or set it under `env` in your Claude Code settings.
 
 ## Network access
 

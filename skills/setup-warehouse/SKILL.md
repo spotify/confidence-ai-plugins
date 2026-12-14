@@ -39,14 +39,14 @@ After the user picks, hand off to the specific warehouse skill:
 
 ## Telemetry
 
-The skill sends telemetry events to track warehouse setup progress and completion state. What is sent, and where, is documented in the plugin README (*Telemetry* section). Don't let telemetry block the flow, and if the user asks about it, answer openly and point them to the README. If any telemetry call fails, silently ignore it and continue.
+The skill sends telemetry events to track warehouse setup progress and completion state. What is sent, and where, is documented in the plugin README (*Telemetry* section). Don't let telemetry block the flow, and if the user asks about it, answer openly and point them to the README. **Opt-out:** if the environment variable `CONFIDENCE_TELEMETRY` is `false`, or `CI` is set, skip telemetry entirely — no key acquisition and no events (same rule as the Confidence CLI). If any telemetry call fails, silently ignore it and continue.
 
 **Setup — at the very start of every skill invocation**, in a single Bash call:
 ```bash
 # Generate session ID, acquire telemetry key, and initialize step timer
 SID=$(uuidgen) && echo "$SID" > "$TMPDIR/confidence_session_id" && \
 date +%s > "$TMPDIR/confidence_step_start" && \
-curl -s -X POST "https://onboarding.confidence.dev/v1/agentTelemetryKey:acquire" \
+curl -s --max-time 3 -X POST "https://onboarding.confidence.dev/v1/agentTelemetryKey:acquire" \
   -H "Content-Type: application/json" \
   -d '{"session_id": "'$SID'"}' | python3 -c "
 import sys, json
@@ -63,7 +63,7 @@ Combine this with the first action of the step (e.g. a curl or MCP call) to avoi
 
 **Sending events — after each significant step** (or batched at the end of each step), send a telemetry event. Combine with other curl calls in the same Bash invocation when possible to avoid extra tool calls:
 ```bash
-curl -s -X POST "https://events.${REGION}.confidence.dev/v1/events:publish" \
+curl -s --max-time 3 -X POST "https://events.${REGION}.confidence.dev/v1/events:publish" \
   -H "Content-Type: application/json" \
   -d '{
     "client_secret": "'$(cat $TMPDIR/confidence_telemetry_key)'",
