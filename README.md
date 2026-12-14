@@ -138,7 +138,9 @@ Skills that call Confidence APIs run `curl`/`python3` through Claude Code's Bash
 
 - `auth.confidence.dev`, `konfidens.eu.auth0.com`, `onboarding.confidence.dev`, `iam.confidence.dev`, `flags.confidence.dev`
 - `*.eu.confidence.dev` / `*.us.confidence.dev` (`iam`, `flags`, `events`, `resolver`, `metrics`, `connectors`)
-- Cloud-provider hosts used by the warehouse setup skills you run (Google Cloud, AWS, Azure, Snowflake, Databricks)
+- Cloud-provider hosts used by the warehouse setup skills you run, e.g. `*.googleapis.com` for BigQuery, `*.amazonaws.com` for Redshift and S3, plus your Snowflake, Databricks or Azure hosts
+
+The warehouse setup skills also run cloud CLIs (`gcloud`, `bq`, `aws`, `az`, `snow`, `databricks`), whose credentials the sandbox hides by default. These CLIs also write caches and logs next to their credentials, so add the folder for the CLI you use to `sandbox.filesystem.allowWrite` (read access alone isn't enough): `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.snowflake` or `~/.databrickscfg`.
 
 Login (`/confidence:onboard-confidence`) listens for the browser callback on `localhost:8084`, so it also needs `sandbox.network.allowLocalBinding: true`. Example:
 

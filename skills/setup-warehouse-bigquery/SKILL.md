@@ -78,6 +78,8 @@ Authentication is handled automatically by the `confidence-flags` MCP server. No
 
 ---
 
+**Cloud CLI credentials in the sandbox:** the Claude Code sandbox hides cloud credential folders by default. If a cloud CLI fails with `Operation not permitted` / `PermissionError` on its config folder (gcloud and bq: `~/.config/gcloud`; aws: `~/.aws`; az: `~/.azure`; Snowflake: `~/.snowflake`; Databricks: `~/.databrickscfg`) — gcloud may misreport this as a broken install — the user is not logged out. Tell them to add that folder to `sandbox.filesystem.allowWrite` in their Claude Code user settings (the CLIs write caches and logs there, so read access isn't enough) (see the plugin README's *Network access* section) and re-run the step. Never retry with the sandbox disabled.
+
 ## User-Facing Communication Rules
 
 **NEVER expose internal technical details to the user.**
