@@ -313,11 +313,17 @@ The resolver and events APIs require a **client secret** (not a Bearer token).
 2. **Ask the user** if they have a client secret or want a new one:
    > I'll use **<client name>** for the pipeline test. Do you have the client secret, or should I create a new credential?
 
-3. If the user wants a new credential, create one on the chosen client via MCP:
+3. If the user doesn't have the secret, read it from the chosen client via MCP:
    ```
-   mcp__confidence-flags__createClientCredential({
-     clientName: "<CLIENT_NAME>",
-     displayName: "Pipeline Test"
+   mcp__confidence-flags__getClientSecret({
+     clientName: "<CLIENT_NAME>"
+   })
+   ```
+   If the client has no credential, or the user wants a new one, create a backend client for the test. It comes with a backend credential and its secret:
+   ```
+   mcp__confidence-flags__createClient({
+     displayName: "Pipeline Test",
+     clientType: "Backend"
    })
    ```
    The response contains the secret (only returned once). Save it for pipeline use. **Never print the secret to the user's terminal.**
@@ -478,7 +484,8 @@ All Confidence API operations use the `confidence-flags` MCP server. Authenticat
 | `createEventConnection` | Create event connector |
 | `createAssignmentTable` | Create assignment table for experiment analysis |
 | `listClients` | List SDK clients |
-| `createClientCredential` | Create a new client credential (secret) |
+| `getClientSecret` | Read the secret of a client's credential |
+| `createClient` | Create a client with a credential of the given type (`Backend` or `Frontend`) |
 
 ### Verification APIs (still use curl -- client secret auth, not Bearer token)
 

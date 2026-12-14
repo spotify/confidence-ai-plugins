@@ -543,7 +543,7 @@ The resolver and events APIs require a **client secret** (not a Bearer token).
    curl -s -X POST "https://iam.${REGION}.confidence.dev/v1/<CLIENT_NAME>/credentials" \
      -H "Authorization: Bearer $TOKEN" \
      -H "Content-Type: application/json" \
-     -d '{"display_name": "Pipeline Test"}'
+     -d '{"display_name": "Pipeline Test", "sdk_type": "BACKEND"}'
    ```
    Save the secret to a temp file for pipeline use. **Never print the secret to the user's terminal.**
 
