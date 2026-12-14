@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.3](https://github.com/spotify/confidence-ai-plugins/compare/v0.10.2...v0.10.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* meet directory policy for telemetry and sandbox use ([#93](https://github.com/spotify/confidence-ai-plugins/issues/93)) ([f5cacbe](https://github.com/spotify/confidence-ai-plugins/commit/f5cacbeb23242970489c82addd1b800455beff61))
+
 ## [0.10.2](https://github.com/spotify/confidence-ai-plugins/compare/v0.10.1...v0.10.2) (2026-12-08)
 
 
