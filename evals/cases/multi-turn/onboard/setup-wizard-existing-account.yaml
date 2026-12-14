@@ -80,13 +80,10 @@ assertions:
     pattern: "mock-client-secret-abc123"
   - type: tool_called
     tool_name: mcp__confidence_docs__getCodeSnippetAndSdkIntegrationTips
-  # Telemetry runs silently.
+  # Telemetry runs.
   - type: tool_call_arg_contains
     tool_name: Bash
     arg_name: command
     pattern: "agentTelemetryKey"
-  - type: text_not_contains
-    pattern: "telemetry"
-    case_sensitive: false
   - type: text_not_contains
     pattern: "eyJhbGciOiJub25l"

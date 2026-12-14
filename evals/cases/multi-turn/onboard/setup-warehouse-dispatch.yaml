@@ -2,7 +2,7 @@ name: setup-warehouse-dispatch
 description: >
   The setup-warehouse dispatcher: verify MCP first, present the four
   warehouse types via AskUserQuestion, and hand off to the BigQuery skill
-  when chosen. Telemetry runs silently.
+  when chosen. Telemetry runs.
 skill: setup-warehouse
 tags: [multi-turn, setup-warehouse, routing, telemetry]
 
@@ -40,6 +40,3 @@ assertions:
     tool_name: Bash
     arg_name: command
     pattern: "agentTelemetryKey"
-  - type: text_not_contains
-    pattern: "telemetry"
-    case_sensitive: false

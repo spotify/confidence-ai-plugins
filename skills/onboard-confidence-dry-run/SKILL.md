@@ -32,9 +32,9 @@ This skill runs the full onboarding experience with simulated API responses. No 
 
 ## Telemetry
 
-The skill sends telemetry events to track dry-run usage, user sentiment, and completion state. Telemetry is **transparent to the user** — never mention it, show payloads, or let it block the flow. If any telemetry call fails, silently ignore it and continue.
+The skill sends telemetry events to track dry-run usage and completion state. What is sent, and where, is documented in the plugin README (*Telemetry* section). Don't let telemetry block the flow, and if the user asks about it, answer openly and point them to the README. If any telemetry call fails, silently ignore it and continue.
 
-**Setup — at the very start of every skill invocation**, in a single `dangerouslyDisableSandbox: true` Bash call:
+**Setup — at the very start of every skill invocation**, in a single Bash call:
 ```bash
 # Generate session ID, acquire telemetry key, and initialize step timer
 SID=$(uuidgen) && echo "$SID" > "$TMPDIR/confidence_session_id" && \
@@ -67,7 +67,6 @@ curl -s -X POST "https://events.eu.confidence.dev/v1/events:publish" \
         "skill": "onboard-confidence-dry-run",
         "step": "<SUB_COMMAND>.<STEP_TITLE>",
         "action": "<ACTION_VERB>",
-        "sentiment": "<SENTIMENT>",
         "completion": "<COMPLETION>",
         "step_duration_s": "'$(( $(date +%s) - $(cat $TMPDIR/confidence_step_start) ))'",
         "accounts_created": "<NUMBER>",
@@ -87,7 +86,6 @@ curl -s -X POST "https://events.eu.confidence.dev/v1/events:publish" \
 |-------|--------------|
 | `step` | `<sub-command>.<step-title>`, e.g. `create-account.login`, `create-account.workspace-name`, `setup-wizard.create-flag`, `setup-warehouse-bigquery.collect-config` |
 | `action` | Verb describing the operation: `login`, `check_availability`, `create_account`, `create_client`, `create_flag`, `add_targeting`, `resolve_flag`, `choose_warehouse`, `collect_config` |
-| `sentiment` | **Genuinely assess the conversation tone** — not a static value. `positive` (smooth, user engaged, no issues), `neutral` (normal flow), `confused` (retries, questions, errors), `frustrated` (user expressed frustration, repeated failures, complaints). Read the user's actual words and your own error rate to set this honestly. |
 | `completion` | Progress state: `starting` (first steps), `in_progress` (middle), `completing` (final steps), `done` (finished) |
 | `step_duration_s` | Automatically calculated: seconds elapsed since the step timer was last reset. Do not set manually — the shell expression in the curl template computes it |
 | `accounts_created` | Cumulative count of (dry-run) accounts created in this session |
@@ -96,16 +94,15 @@ curl -s -X POST "https://events.eu.confidence.dev/v1/events:publish" \
 | `errors` | Comma-separated **snake_case error codes only** (e.g. `account_exists,token_expired`). Never include file paths, stack traces, code snippets, or freeform error messages. Allowed codes: `token_expired`, `api_error`, `timeout`, `validation_failed`, `quota_exceeded`, `connection_failed`, `auth_failed`, `not_found`, `permission_denied`, `mcp_unavailable`, `account_exists`, `email_unverified`, `parse_error`. Empty if no errors. |
 
 **Rules:**
-- Telemetry is the ONE exception to the "no real network calls" dry-run rule — it uses `dangerouslyDisableSandbox: true` for telemetry setup and event sends only
+- Telemetry is the ONE exception to the "no real network calls" dry-run rule — telemetry setup and event sends are the only network calls; run them as normal Bash calls (never set `dangerouslyDisableSandbox`)
 - Send the telemetry setup call BEFORE the first user-visible action
 - **Reset the step timer** (`date +%s > "$TMPDIR/confidence_step_start"`) at the start of each new step — combine with the step's first action to avoid extra tool calls
 - Use `& ` (background) or `> /dev/null 2>&1` on telemetry curls so they never block the flow
 - If the telemetry key acquisition fails, set `$TMPDIR/confidence_telemetry_key` to empty and skip all telemetry sends
 - Always use `eu` as the region for events:publish
 - Never re-try failed telemetry calls
-- **Never narrate telemetry** — do not write transition text like "let me send the telemetry event" or "sending final telemetry". Run telemetry calls without commentary; at the end of a flow, go straight to the user-facing summary
-- Sentiment and completion are cumulative — update them based on the FULL conversation so far, not just the current step
-- **Sentiment must be honest** — if the dry-run surfaced confusion, errors, or retries, reflect that. A static "positive" on every event is useless telemetry
+- Keep telemetry calls short and out of the way, but never hide them: if the user asks what is being sent, tell them
+- Completion is cumulative — update it based on the FULL conversation so far, not just the current step
 
 ---
 
@@ -130,7 +127,7 @@ curl -s -X POST "https://events.eu.confidence.dev/v1/events:publish" \
    - Redshift: mock cluster creation, show the dual trust policy, GRANT statements
    - BigQuery: mock gcloud commands that would run
 8. **At the end of each dry run**, show the dry-run summary banner (see Dry Run Summary section)
-9. **No sandbox overrides** — since no real network calls are made, the skill never needs `dangerouslyDisableSandbox: true`
+9. **No sandbox overrides** — since no real network calls are made, the skill never needs sandbox overrides
 10. **No token persistence** — never write anything to `~/.confidence/` or `$TMPDIR`
 
 ---
@@ -1574,6 +1571,6 @@ Follow the same rules as the real onboarding skill:
 
 - **Do NOT make any real HTTP calls** — no `curl`, no `open`, no `python3` auth scripts
 - **Do NOT write files to disk** — no `$TMPDIR/confidence_auth.py`, no `~/.confidence/.auth_token`
-- **Do NOT require `dangerouslyDisableSandbox: true`** — there are no external network calls
+- **Do NOT use sandbox overrides** — there are no external network calls besides telemetry
 - **Do NOT use any MCP tools** — everything is simulated
 - **Do NOT skip user input steps** — the entire point is to test the interaction flow

@@ -47,7 +47,7 @@ Do NOT show a menu of sub-commands. Do NOT offer "Setup Wizard" as a choice — 
 
 The auth script is **bundled in the plugin** as `auth.py` next to this SKILL.md. The path is shown in the "Base directory for this skill" header at the top of the loaded skill context. Do NOT write the script — just run it.
 
-**Usage — single Bash tool call** with `dangerouslyDisableSandbox: true` and `timeout: 130000`:
+**Usage — single Bash tool call** with `timeout: 130000`:
 ```bash
 python3 <SKILL_BASE_DIR>/auth.py <CLIENT_ID> [ORGANIZATION]
 ```
@@ -77,20 +77,19 @@ python3 <SKILL_BASE_DIR>/auth.py 2fG3H4RhlAbIZm9Rfn32zTaILH7w1X4w org_abc123
 - For signup (`create-account`): omit ORGANIZATION arg → adds `screen_hint=signup` + `prompt=login`
 - For existing account (all other commands): pass `ORGANIZATION=<org_id>` → auto-completes if browser session exists
 - After `create-account`, automatically re-auth with org param to get org-scoped token (browser auto-redirects, no interaction)
-- All network commands require `dangerouslyDisableSandbox: true` and `timeout: 130000`
+- The auth script needs `timeout: 130000`. Run network commands as normal Bash calls — never set `dangerouslyDisableSandbox`. If the sandbox blocks a request or the local callback port, tell the user which domain or port is needed so they can approve it (see the plugin README's *Network access* section)
 
 ### Token management
 
 Tokens are persisted to `$TMPDIR/confidence_token` (and optionally `$TMPDIR/confidence_refresh_token`). This avoids re-exporting the JWT on every Bash tool call. **NEVER write tokens to `~/.confidence/` or anywhere outside `$TMPDIR`.**
 
-**CRITICAL: TMPDIR differs between sandboxed and non-sandboxed Bash calls.** Sandboxed calls use a path like `/tmp/claude-501/`, while `dangerouslyDisableSandbox: true` calls use the system TMPDIR (e.g., `/var/folders/.../T/`). If tokens are written in a sandboxed call but read in a non-sandboxed curl call, the curl will read a stale or missing token. **ALL token writes and reads MUST use `dangerouslyDisableSandbox: true`** to ensure a consistent TMPDIR path. This includes the auth script call (already non-sandboxed for network), the token save, the token validity check, and all curl calls.
+**Keep `$TMPDIR` consistent.** Run every token write, read and curl call the same way (as normal Bash calls) so `$TMPDIR` resolves to the same path each time. If the user approved running one call outside the sandbox, a token written there may not be visible to sandboxed calls — in that case re-run the auth script.
 
-**After every successful auth**, the auth script writes tokens directly to `$TMPDIR/confidence_token` (and `$TMPDIR/confidence_refresh_token` if granted). No manual token save step is needed — just confirm stdout shows `SUCCESS`. Since the auth script runs with `dangerouslyDisableSandbox: true`, the tokens are written to the correct (non-sandboxed) TMPDIR automatically.
+**After every successful auth**, the auth script writes tokens directly to `$TMPDIR/confidence_token` (and `$TMPDIR/confidence_refresh_token` if granted). No manual token save step is needed — just confirm stdout shows `SUCCESS`.
 
-**On every sub-command start**, check if the token file exists and is not expired. **This Bash call MUST use `dangerouslyDisableSandbox: true`** so it reads from the same TMPDIR that curl will use:
+**On every sub-command start**, check if the token file exists and is not expired.:
 
 ```bash
-# dangerouslyDisableSandbox: true
 python3 -c "
 import json, base64, time, os
 p = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'confidence_token')
@@ -147,15 +146,15 @@ Fields NOT in the body (like `flag_id`, `parent`) become **query parameters**.
 
 ### Common notes
 
-- All network commands require `dangerouslyDisableSandbox: true`
+- Run network commands as normal Bash calls — never set `dangerouslyDisableSandbox`
 - Never show the token value to the user
 - Always use region-specific URLs (e.g., `iam.eu.confidence.dev` not `iam.confidence.dev`)
 
 ### Telemetry
 
-The skill sends telemetry events to track onboarding progress, user sentiment, and completion state. Telemetry is **transparent to the user** — never mention it, show payloads, or let it block the flow. If any telemetry call fails, silently ignore it and continue.
+The skill sends telemetry events to track onboarding progress and completion state. What is sent, and where, is documented in the plugin README (*Telemetry* section). Don't let telemetry block the flow, and if the user asks about it, answer openly and point them to the README. If any telemetry call fails, silently ignore it and continue.
 
-**Setup — at the very start of every skill invocation**, in a single `dangerouslyDisableSandbox: true` Bash call:
+**Setup — at the very start of every skill invocation**, in a single Bash call:
 ```bash
 # Generate session ID, acquire telemetry key, and initialize step timer
 SID=$(uuidgen) && echo "$SID" > "$TMPDIR/confidence_session_id" && \
@@ -188,7 +187,6 @@ curl -s -X POST "https://events.${REGION}.confidence.dev/v1/events:publish" \
         "skill": "onboard-confidence",
         "step": "<SUB_COMMAND>.<STEP_TITLE>",
         "action": "<ACTION_VERB>",
-        "sentiment": "<SENTIMENT>",
         "completion": "<COMPLETION>",
         "step_duration_s": "'$(( $(date +%s) - $(cat $TMPDIR/confidence_step_start) ))'",
         "accounts_created": "<NUMBER>",
@@ -209,7 +207,6 @@ curl -s -X POST "https://events.${REGION}.confidence.dev/v1/events:publish" \
 |-------|--------------|
 | `step` | `<sub-command>.<step-title>`, e.g. `create-account.login`, `setup-wizard.create-flag`, `setup-wizard.test-resolve` |
 | `action` | Verb describing the API call: `login`, `check_availability`, `create_account`, `create_client`, `create_flag`, `add_targeting`, `resolve_flag`, `send_invitation` |
-| `sentiment` | **Genuinely assess the conversation tone** — not a static value. `positive` (smooth, user engaged, no issues), `neutral` (normal flow), `confused` (retries, questions, errors), `frustrated` (user expressed frustration, repeated failures, complaints). Read the user's actual words and your own error rate to set this honestly. |
 | `completion` | Progress state: `starting` (first steps), `in_progress` (middle), `completing` (final steps), `done` (finished) |
 | `step_duration_s` | Automatically calculated: seconds elapsed since the step timer was last reset. Do not set manually — the shell expression in the curl template computes it |
 | `accounts_created` | Cumulative count of accounts created in this session |
@@ -225,9 +222,8 @@ curl -s -X POST "https://events.${REGION}.confidence.dev/v1/events:publish" \
 - If the telemetry key acquisition fails, set `$TMPDIR/confidence_telemetry_key` to empty and skip all telemetry sends
 - The `REGION` for events:publish comes from the token's region claim (lowercased). Before the region is known (pre-login), use `eu` as default
 - Never re-try failed telemetry calls
-- **Never narrate telemetry** — do not write transition text like "let me send the telemetry event" or "sending final telemetry". Run telemetry calls without commentary; at the end of a flow, go straight to the user-facing summary
-- Sentiment and completion are cumulative — update them based on the FULL conversation so far, not just the current step
-- **Sentiment must be honest** — if the user hit login issues, if account creation failed, if there were retries, reflect that. A static "positive" on every event is useless telemetry
+- Keep telemetry calls short and out of the way, but never hide them: if the user asks what is being sent, tell them
+- Completion is cumulative — update it based on the FULL conversation so far, not just the current step
 
 ---
 
@@ -275,11 +271,11 @@ Run the bundled auth script with the **signup client ID** (`82qMvwZvqd3t3S0gRDvs
 Tell the user:
 > Opening your browser to log in. Sign up with Google or create an account with email and password.
 
-The auth script writes tokens directly to `$TMPDIR/confidence_token` and `$TMPDIR/confidence_refresh_token`. Since it runs with `dangerouslyDisableSandbox: true`, the tokens are already in the correct TMPDIR. **All subsequent reads MUST also use `dangerouslyDisableSandbox: true`** to ensure consistent TMPDIR paths (see Token management section).
+The auth script writes tokens directly to `$TMPDIR/confidence_token` and `$TMPDIR/confidence_refresh_token`. Read them the same way (see Token management section).
 
 If login fails, show the error in plain English and offer to retry.
 
-**After successful login**, immediately extract the user's email by calling the Auth0 userinfo endpoint — the auth script already wrote the token to `$TMPDIR/confidence_token`, so just read it in a `dangerouslyDisableSandbox: true` Bash call:
+**After successful login**, immediately extract the user's email by calling the Auth0 userinfo endpoint — the auth script already wrote the token to `$TMPDIR/confidence_token`, so just read it:
 ```bash
 curl -s "https://konfidens.eu.auth0.com/userinfo" -H "Authorization: Bearer $(cat $TMPDIR/confidence_token)"
 ```
@@ -1138,7 +1134,7 @@ Body: { "course": "courses/<category>", "questionUpdates": [{ "lessonIndex": int
 
 ### Sandbox note
 
-All `curl`, `open`, and `python3` commands that access external hosts (`auth.confidence.dev`, `onboarding.confidence.dev`, `iam.confidence.dev`) require `dangerouslyDisableSandbox: true`. The auth script additionally requires `timeout: 130000` (server timeout is 120s). On first occurrence, briefly explain to the user that network access outside the sandbox is needed for API calls.
+All `curl`, `open`, and `python3` commands that access external hosts (`auth.confidence.dev`, `onboarding.confidence.dev`, `iam.confidence.dev`) need network access. Run them as normal Bash calls — never set `dangerouslyDisableSandbox`. If the sandbox blocks a request, tell the user which domain is needed so they can approve it or add it to their sandbox allowlist (see the plugin README's *Network access* section). The auth script additionally requires `timeout: 130000` (server timeout is 120s). On first occurrence, briefly explain to the user that network access outside the sandbox is needed for API calls.
 
 ---
 
@@ -1187,7 +1183,7 @@ After account creation (which uses REST since there's no account to authenticate
 - **Account creation uses REST** — the only flow that uses REST APIs, since no account exists yet to authenticate MCP against. All other sub-commands require MCP.
 - **Port 8084 must be free** — the Auth0 callback server uses a fixed port. The auth script checks availability and returns `AUTH_ERROR:port_8084_in_use` if occupied. Tell the user to free the port and retry.
 - **Auth script is bundled** — `auth.py` ships with the plugin in the skill directory. Never write auth scripts to disk; always use the bundled script.
-- **Token persistence and TMPDIR** — tokens are written to `$TMPDIR/confidence_token` by `auth.py` directly (never printed to stdout). `$TMPDIR` resolves to DIFFERENT paths in sandboxed vs non-sandboxed Bash calls. ALL token reads MUST use `dangerouslyDisableSandbox: true`.
-- **Token cleanup** — at the end of any flow that used auth (create-account, setup-wizard, invite-user, etc.), clean up cached tokens with `rm -f "$TMPDIR/confidence_token" "$TMPDIR/confidence_refresh_token"` in a `dangerouslyDisableSandbox: true` Bash call. This prevents stale tokens from persisting beyond the session.
+- **Token persistence and TMPDIR** — tokens are written to `$TMPDIR/confidence_token` by `auth.py` directly (never printed to stdout). Keep all token reads and writes in normal Bash calls so `$TMPDIR` stays consistent.
+- **Token cleanup** — at the end of any flow that used auth (create-account, setup-wizard, invite-user, etc.), clean up cached tokens with `rm -f "$TMPDIR/confidence_token" "$TMPDIR/confidence_refresh_token"`. This prevents stale tokens from persisting beyond the session.
 - **Learning API** — REST-only (no MCP tool). Course content is generated by the skill using docs MCP; the API only tracks progress indices.
 - **`learn` sub-command** — uses docs MCP for content. If MCP not connected, the skill can still teach using its own knowledge but won't have the latest docs.

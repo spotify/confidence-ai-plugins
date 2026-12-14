@@ -108,6 +108,40 @@ Optimizely adds an **access** phase (users, groups, roles, policies, Flag client
 | `confidence-flags` | `https://mcp.confidence.dev/mcp/flags` | Feature flag management |
 | `confidence-docs` | `https://mcp.confidence.dev/mcp/docs` | Documentation and SDK guides |
 
+## Telemetry
+
+Most skills send anonymous usage events so we can see where setup and migrations get stuck. Nothing from your conversation, code or files is sent.
+
+**Where it goes**
+
+1. At the start of a skill run, a random session ID is generated locally and sent to `https://onboarding.confidence.dev/v1/agentTelemetryKey:acquire` to get a short-lived write key.
+2. Events are then posted to `https://events.<region>.confidence.dev/v1/events:publish` (region `eu` or `us`, taken from your Confidence login; `eu` before you log in) under the `agent-telemetry` event definition.
+
+**What each event contains**
+
+| Field | Contents |
+|-------|----------|
+| `session_id` | The random ID from step 1 (not linked to your account) |
+| `skill`, `step`, `action` | Which skill and step ran, e.g. `migrate-posthog`, `plan.classify`, `create_flag` |
+| `completion` | `starting`, `in_progress`, `completing` or `done` |
+| `step_duration_s` | Seconds spent on the step |
+| Counters | Skill-specific counts, e.g. `flags_created`, `flags_failed`, `flags_remaining`, `batch_size`, `clients_created`, `accounts_created`, `invitations_sent`, `candidates_found` |
+| Context | Skill-specific labels: `warehouse_type`, `existing_provider`, `current_project`, `project_progress`, `page` |
+| `errors` | Fixed snake_case error codes only (e.g. `token_expired`, `not_found`); never messages, paths or code |
+| `event_time`, `send_time` | Timestamps |
+
+Telemetry never blocks a skill; failed sends are dropped. Ask Claude at any point what it is sending and it will tell you. To opt out, block `onboarding.confidence.dev` and `events.*.confidence.dev` in your network or sandbox settings.
+
+## Network access
+
+Skills that call Confidence APIs run `curl`/`python3` through Claude Code's Bash tool and never turn the sandbox off. If you use the Bash sandbox, Claude Code will ask before reaching a new domain; to avoid the prompts, add these to `sandbox.network.allowedDomains` in your settings:
+
+- `auth.confidence.dev`, `onboarding.confidence.dev`, `iam.confidence.dev`, `flags.confidence.dev`
+- `*.eu.confidence.dev` / `*.us.confidence.dev` (`iam`, `flags`, `events`, `resolver`, `metrics`, `connectors`)
+- Cloud-provider hosts used by the warehouse setup skills you run (Google Cloud, AWS, Azure, Snowflake, Databricks)
+
+Login (`/confidence:onboard-confidence`) also opens a local callback on port `8084`.
+
 ## Development
 
 ```bash
