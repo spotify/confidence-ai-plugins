@@ -140,9 +140,12 @@ Skills that call Confidence APIs run `curl`/`python3` through Claude Code's Bash
 - `*.eu.confidence.dev` / `*.us.confidence.dev` (`iam`, `flags`, `events`, `resolver`, `metrics`, `connectors`)
 - Cloud-provider hosts used by the warehouse setup skills you run, e.g. `*.googleapis.com` for BigQuery, `*.amazonaws.com` for Redshift and S3, plus your Snowflake, Databricks or Azure hosts
 
-The warehouse setup skills also run cloud CLIs (`gcloud`, `bq`, `aws`, `az`, `snow`, `databricks`), whose credentials the sandbox hides by default. These CLIs also write caches and logs next to their credentials, so add the folder for the CLI you use to `sandbox.filesystem.allowWrite` (read access alone isn't enough): `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.snowflake` or `~/.databrickscfg`.
+The warehouse setup skills also run cloud CLIs, whose saved credentials the sandbox hides by default (they then report that you aren't logged in). Following [Claude Code's guidance](https://code.claude.com/docs/en/sandbox-troubleshooting#a-command-says-you-arent-logged-in):
 
-Login (`/confidence:onboard-confidence`) listens for the browser callback on `localhost:8084`, so it also needs `sandbox.network.allowLocalBinding: true`. Example:
+- **`aws`, `snow`, `databricks`:** add the credentials location (`~/.aws`, `~/.snowflake`, `~/.databrickscfg`) to `sandbox.filesystem.allowRead`. For AWS profiles that assume a role or use SSO, also add `~/.aws/cli/cache` (and `~/.aws/sso/cache`) to `sandbox.filesystem.allowWrite`.
+- **`gcloud`, `bq`, `az`:** add the commands to `sandbox.excludedCommands` (for example `gcloud *` and `bq *`) so they run with your normal access. The skills run these as plain commands so the patterns match. Don't give `~/.config/gcloud` or `~/.azure` write access: a sandboxed command could leave code there that the CLI later runs outside the sandbox.
+
+Login (`/confidence:onboard-confidence`) listens for the browser callback on `localhost:8084`, so on macOS it also needs `sandbox.network.allowLocalBinding: true` (default `false`). On Linux and WSL2 that setting has no effect, because each sandboxed command gets its own localhost; add `python3 *auth.py*` to `sandbox.excludedCommands` instead. Example:
 
 ```json
 {
