@@ -122,11 +122,34 @@ function evalCriterion(criterion: Criterion, ctx: Context): boolean {
       return true;
     }
 
-    const v = Number(ctxValue);
-    if (rule.startInclusive && v < Number(unwrapValue(rule.startInclusive))) return false;
-    if (rule.startExclusive && v <= Number(unwrapValue(rule.startExclusive))) return false;
-    if (rule.endInclusive && v > Number(unwrapValue(rule.endInclusive))) return false;
-    if (rule.endExclusive && v >= Number(unwrapValue(rule.endExclusive))) return false;
+    const isTimestampValue = (v: Record<string, unknown>) => "timestampValue" in v;
+    const useTimestamp =
+      (rule.startInclusive && isTimestampValue(rule.startInclusive as Record<string, unknown>)) ||
+      (rule.startExclusive && isTimestampValue(rule.startExclusive as Record<string, unknown>)) ||
+      (rule.endInclusive && isTimestampValue(rule.endInclusive as Record<string, unknown>)) ||
+      (rule.endExclusive && isTimestampValue(rule.endExclusive as Record<string, unknown>));
+
+    const toComparable = (raw: unknown): number =>
+      useTimestamp ? Date.parse(String(raw)) : Number(raw);
+
+    const v = toComparable(ctxValue);
+    if (Number.isNaN(v)) return false;
+    if (rule.startInclusive) {
+      const bound = toComparable(unwrapValue(rule.startInclusive));
+      if (Number.isNaN(bound) || v < bound) return false;
+    }
+    if (rule.startExclusive) {
+      const bound = toComparable(unwrapValue(rule.startExclusive));
+      if (Number.isNaN(bound) || v <= bound) return false;
+    }
+    if (rule.endInclusive) {
+      const bound = toComparable(unwrapValue(rule.endInclusive));
+      if (Number.isNaN(bound) || v > bound) return false;
+    }
+    if (rule.endExclusive) {
+      const bound = toComparable(unwrapValue(rule.endExclusive));
+      if (Number.isNaN(bound) || v >= bound) return false;
+    }
     return true;
   }
 
